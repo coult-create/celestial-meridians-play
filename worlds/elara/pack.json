@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "elaraR": {
+   "w": 720,
+   "h": 360,
+   "file": "elaraR.u16.json",
+   "t": "u16",
+   "rmin": 33318.6315127094,
+   "rmax": 47269.72357807434
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Generated shape (game invention), sized to the measured 79.9 km mean diameter (Grav et al. 2015)"
+ }
+}

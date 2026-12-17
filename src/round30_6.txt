@@ -1,0 +1,255 @@
+Round 30.6 (Dec 16): every suit upgrade has its own model (ChatGPT batches 6-9, v2); Tranquility Base square blends
+into the normal terrain (24 m band) instead of a smooth 1 km disc; trampled paths are a darker tattoo, no single prints;
+NASA/ALSJ-labelled features scan for information only; already-scanned targets shrink to a small faint dot.
+Build: python3 tools/rounds/r30_6/install_r306.py index_r304.html out.html a11.js upg.js markers.js
+
+===== FILE: game/r306/install_r306.py =====
+"""Round 30.6 from the Round 30.4 page: Tranquility Base (revised), suit upgrade models, scanned markers.
+Usage: python3 install_r306.py index_r304.html out.html a11.js upg.js markers.js"""
+import sys,subprocess,os
+src,dst,a11,upg,mk=sys.argv[1:6]
+here=os.path.dirname(os.path.abspath(__file__))
+tmp=dst+'.tmp'
+subprocess.check_call([sys.executable,os.path.join(here,'../r305/install_r305.py'),src,tmp,a11])
+s=open(tmp).read();os.remove(tmp)
+end="if(!R30.slotOfKey(it.k)&&k)B.focus=R30.bayFocus(k);};})();"
+assert s.count(end)==1
+s=s.replace(end,end+'\n'+open(upg).read()+'\n'+open(mk).read())
+s=s.replace('Round 30.5</title>','Round 30.6</title>')
+open(dst,'w').write(s);print('ok')
+
+===== FILE: game/r306/a11.js =====
+/* ============ Round 30.5: Tranquility Base as measured ============
+   Inside 1 km of Eagle nothing is generated. The 256 m square round the lander is built from data:
+   - every crater the LROC NAC image M175124932R shows (0.26 m pixels), found by matching shaded bowls, at its measured size and depth;
+   - the image's fine relief below 1 m (shape from shading) for texture; Little West scaled to about 4.5 m deep;
+   - hardware, boulders, lettered craters and the astronauts' trampled ground from the ALSJ photogrammetric map (Pustynski and Jones);
+   - albedo: the bright blast zone and the darker paths.
+   Round 30.6: the measured square blends into the ordinary terrain over its outer 24 m; outside it the Moon is generated as elsewhere.
+   The trampled ground is a darker tattoo of the astronauts' paths (no single bootprints).
+   Local axes: x east, z south, metres. Eagle's +Z axis (the ladder) faces west, +Y north. */
+var A11={on:false,ready:false,x:0,z:0,R0:1000,R1:1200,N:512,S:0.5,x0:0,z0:0,hq:0.002,H:null,AL:null,P:null,feats:[],B:null,F:null};
+A11.LL=[0.67416,23.47314];
+A11.load=function(){
+  Promise.all([AJSON('a11/tranquility_grid.json'),AJSON('a11/tranquility.json')]).then(function(r){   // the grid travels as base64 JSON (the host serves no .bin)
+    var bs=atob(r[0].b64),u8=new Uint8Array(bs.length);for(var q=0;q<bs.length;q++)u8[q]=bs.charCodeAt(q);
+    var m=r[1],buf=u8.buffer,n=m.N*m.N;A11.N=m.N;A11.S=m.S;A11.x0=m.x0;A11.z0=m.z0;A11.hq=m.hq;
+    A11.H=new Int16Array(buf.slice(0,n*2));A11.AL=new Uint8Array(buf,n*2,n);A11.P=new Uint8Array(buf,n*3,n);
+    A11.feats=m.feats;A11.ready=true;A11.locate();if(A11.on)A11.refresh();
+  }).catch(function(e){console.warn('Tranquility data',e);});};
+A11.locate=function(){
+  A11.on=false;if(!A11.ready||!WD||WD.key!=='moon'||WD.sb)return;
+  var q=toXZ(llv(A11.LL[0],A11.LL[1]));A11.x=q[0];A11.z=q[1];A11.on=Math.hypot(q[0],q[1])<4000;};
+A11.refresh=function(){   // data arrived after the landing: rebuild everything that cached the old ground
+  try{cellMap.clear();rockCache.clear();pebCache.clear();zoneMap.clear();}catch(e){}
+  rocksCell='';blocksCell='';pebKey='';nearCx=1e9;nearCz=1e9;nearList.length=0;try{gcPlayer.i=1e9;gcCam.i=1e9;}catch(e){}
+  for(var L=0;L<levels.length;L++)levels[L].valid=false;
+  A11.build();if(window.STY&&STY.buildMarker)STY.buildMarker();};
+A11.grid=function(arr,dx,dz,dflt){   // bilinear lookup in the 0.5 m grid; dx,dz in metres from Eagle
+  var gx=(dx-A11.x0)/A11.S,gz=(dz-A11.z0)/A11.S,N=A11.N;
+  if(gx<0||gz<0||gx>=N-1||gz>=N-1)return dflt;
+  var i=Math.floor(gx),j=Math.floor(gz),fx=gx-i,fz=gz-j,k=j*N+i;
+  return (arr[k]*(1-fx)+arr[k+1]*fx)*(1-fz)+(arr[k+N]*(1-fx)+arr[k+N+1]*fx)*fz;};
+A11.wSq=function(dx,dz){var gx=(dx-A11.x0),gz=(dz-A11.z0),L=(A11.N-1)*A11.S,e=Math.min(gx,gz,L-gx,L-gz);return e<=0?0:sstep(0,24,e);};
+A11.inSquare=function(dx,dz){var gx=(dx-A11.x0)/A11.S,gz=(dz-A11.z0)/A11.S;return gx>=0&&gz>=0&&gx<A11.N-1&&gz<A11.N-1;};
+(function(){
+/* the frame: find Eagle whenever the site frame is set (setSite calls this before it builds any ground) */
+var sf0=setFrame;setFrame=function(lat,lon){var r=sf0.apply(this,arguments);try{A11.locate();}catch(e){}return r;};
+/* the ground */
+var sE0=sampleE;
+sampleE=function(x,z){
+  if(!A11.on)return sE0(x,z);
+  var dx=x-A11.x,dz=z-A11.z,w=A11.wSq(dx,dz);
+  if(w<=0)return sE0(x,z);
+  var base=null;if(WD.dem){base=demXZ(x,z);}if(base===null||base===undefined)base=macro(x,z);
+  var h=base+A11.grid(A11.H,dx,dz,0)*A11.hq;
+  if(w<1){var ho=sE0(x,z);oIce*=1-w;oSnow*=1-w;oPlate*=1-w;oFrm*=1-w;oSrc=Math.max(oSrc,w);return h*w+ho*(1-w);}
+  oSrc=1;oFrm=0;oIce=0;oSnow=0;oPlate=0;oBlk=1;oVent=0;mPlainW=1;mWallW=0;mRidgeW=0;mFloorW=0;mCr=0;drCrk=0;
+  return h;};
+/* albedo: LROC brightness at broad scale (the blast zone), darker trampled soil */
+var al0=albXZ;
+albXZ=function(x,z,s){var a=al0(x,z,s);if(!A11.on)return a;var dx=x-A11.x,dz=z-A11.z;if(!A11.inSquare(dx,dz))return a;
+  var f=0.8+A11.grid(A11.AL,dx,dz,113)/255*0.45,p=A11.grid(A11.P,dx,dz,0)/255;f*=1-0.22*p;
+  return [a[0]*f,a[1]*f,a[2]*f];};
+/* nothing generated inside the circle: no rocks, no blocks, only fine grit */
+var rc0=rockCell;rockCell=function(cx,cz){var c=rc0(cx,cz);if(!A11.on)return c;
+  return c.filter(function(k){return A11.wSq(k.x-A11.x,k.z-A11.z)<0.5;});};
+var pc0=pebCell;pebCell=function(cx,cz){var c=pc0(cx,cz);if(!A11.on)return c;
+  var o=c.filter(function(k){return k.half<0.07||A11.wSq(k.x-A11.x,k.z-A11.z)<0.5;});o.sh=c.sh;return o;};
+var gc0=getCell;getCell=function(cx,cz){var c=gc0(cx,cz);if(!A11.on)return c;
+  return c.filter(function(f){var r=Math.sqrt(f.R2||0),dx=f.x-A11.x,dz=f.z-A11.z;return A11.wSq(dx,dz)<=0&&A11.wSq(dx+r,dz)<=0&&A11.wSq(dx-r,dz)<=0&&A11.wSq(dx,dz+r)<=0&&A11.wSq(dx,dz-r)<=0;});};
+})();
+
+/* ---------- the hardware, the boulders and the bootprints ---------- */
+A11.B=new Batch(36*4200);A11.F=new Batch(36*2600);
+A11.build=function(){
+  var B=A11.B,F=A11.F;B.n=0;F.n=0;
+  if(!A11.on){B.upload();F.upload();return;}
+  B.ax=A11.x;B.az=A11.z;F.ax=A11.x;F.az=A11.z;
+  var X=A11.x,Z=A11.z;
+  function gy(dx,dz){return sample(X+dx,Z+dz);}
+  function seg(Bt,a,b,w,col){        // a square strut from a to b (local x,y,z; y absolute)
+    var d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L=Math.hypot(d[0],d[1],d[2]);if(L<1e-4)return;var u=[d[0]/L,d[1]/L,d[2]/L];
+    var t=Math.abs(u[1])<0.9?[0,1,0]:[1,0,0],v=[u[1]*t[2]-u[2]*t[1],u[2]*t[0]-u[0]*t[2],u[0]*t[1]-u[1]*t[0]],vl=Math.hypot(v[0],v[1],v[2]);v=[v[0]/vl,v[1]/vl,v[2]/vl];
+    var w2=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+    emitBox(Bt,0,0,0,L/2,w/2,w/2,function(x,y,z){return [m[0]+u[0]*x+v[0]*y+w2[0]*z,m[1]+u[1]*x+v[1]*y+w2[1]*z,m[2]+u[2]*x+v[2]*y+w2[2]*z];},col[0],col[1],col[2],1);}
+  function box(Bt,cx,cy,cz,hx,hy,hz,rot,col,tilt){var c=Math.cos(rot),s=Math.sin(rot),ct=Math.cos(tilt||0),st=Math.sin(tilt||0);
+    emitBox(Bt,0,0,0,hx,hy,hz,function(x,y,z){var y2=y*ct-z*st,z2=y*st+z*ct;return [cx+x*c-z2*s,cy+y2,cz+x*s+z2*c];},col[0],col[1],col[2],1);}
+  var GOLD=[0.80,0.62,0.24],GOLD2=[0.72,0.55,0.20],BLK=[0.12,0.11,0.10],SIL=[0.74,0.74,0.72],ALU=[0.62,0.62,0.60],WHT=[0.86,0.86,0.84];
+  /* Eagle's descent stage (procedural to NASA's dimensions until the model arrives): body 4.22 m across, 1.65 m tall;
+     footpads 0.94 m wide on a 9.4 m diagonal; legs along the LM's ±Y (north/south) and ±Z (west/east) axes */
+  var lm=A11.feats.filter(function(f){return f.k==='lm';})[0]||{x:0,z:0},lx=lm.x,lz=lm.z,g0=gy(lx,lz);
+  if(!(A11.lmModel&&A11.lmModel.ok)){
+    var yb=g0+1.30,yt=g0+2.95,i,a;
+    for(i=0;i<8;i++){a=i*Math.PI/4+Math.PI/8;               // eight panels round the octagon: gold upper band, black lower band
+      var cxp=lx+Math.cos(a)*1.98,czp=lz+Math.sin(a)*1.98;
+      box(B,cxp,(yb+yt)/2+0.25,czp,0.82,(yt-yb)/2-0.25,0.06,a+Math.PI/2,i%2?GOLD:GOLD2);
+      box(B,cxp,yb+0.25,czp,0.82,0.25,0.06,a+Math.PI/2,BLK);}
+    box(B,lx,yt-0.02,lz,1.95,0.04,1.95,Math.PI/8,ALU);box(B,lx,yt-0.02,lz,1.95,0.04,1.95,Math.PI/8+Math.PI/4,ALU);   // the deck the ascent stage left
+    box(B,lx,yb+0.05,lz,1.7,0.06,1.7,0,BLK);
+    seg(B,[lx,yb,lz],[lx,g0+0.45,lz],1.45,[0.20,0.19,0.18]);                                    // descent engine bell
+    var dirs=[[-1,0,'+Z'],[0,-1,'+Y'],[1,0,'-Z'],[0,1,'-Y']];                                    // west, north, east, south
+    dirs.forEach(function(d,k){
+      var fx=lx+d[0]*4.70,fz=lz+d[1]*4.70,fy=gy(fx-0,fz-0)*0+gy(fx,fz);
+      var top=[lx+d[0]*2.05,yt-0.15,lz+d[1]*2.05],pad=[fx,fy+0.32,fz];
+      seg(B,top,pad,0.16,ALU);                                                                    // primary strut
+      var px=-d[1],pz=d[0];
+      [-1,1].forEach(function(sgn){seg(B,[lx+d[0]*1.6+px*sgn*1.4,yb,lz+d[1]*1.6+pz*sgn*1.4],[lx+d[0]*3.3,g0+1.5,lz+d[1]*3.3],0.08,SIL);});   // side braces
+      seg(B,[lx+d[0]*2.0,yb,lz+d[1]*2.0],[lx+d[0]*3.4,g0+1.25,lz+d[1]*3.4],0.09,SIL);              // lower brace
+      box(B,fx,fy+0.13,fz,0.47,0.13,0.47,Math.PI/4,SIL);box(B,fx,fy+0.13,fz,0.47,0.13,0.47,0,SIL);  // round dish footpad
+      if(d[2]!=='+Z'){seg(B,[fx,fy+0.12,fz],[fx+d[0]*0.25,fy+0.04,fz+d[1]*0.25+0.6],0.03,[0.5,0.5,0.48]);}   // contact probes, folded over on landing
+      if(d[2]==='+Z'){                                                                              // the ladder on the west leg, and the porch
+        for(var r=0;r<9;r++){var t=0.12+r*0.09;var ax=top[0]+(pad[0]-top[0])*t,ay=top[1]+(pad[1]-top[1])*t,az=top[2]+(pad[2]-top[2])*t;
+          seg(B,[ax-0.02,ay,az-0.35],[ax-0.02,ay,az+0.35],0.035,ALU);}
+        box(B,lx-2.35,yt+0.02,lz,0.45,0.03,0.55,0,ALU);
+        box(B,lx-2.62,g0+1.95,lz,0.01,0.12,0.2,0,[0.82,0.82,0.80]);}                                // the plaque on the ladder strut
+    });
+  }
+  /* the flag, knocked flat by the ascent engine's exhaust (Aldrin saw it fall): 2.35 m pole, bleached cloth */
+  A11.feats.forEach(function(f){var y=gy(f.x,f.z),ang;
+    if(f.k==='flag'){ang=Math.atan2(f.z-lz,f.x-lx);var c=Math.cos(ang),s=Math.sin(ang);
+      seg(B,[f.x,y+0.04,f.z],[f.x+c*2.35,y+0.04,f.z+s*2.35],0.03,[0.85,0.85,0.83]);
+      box(B,f.x+c*1.85-s*0.45,y+0.02,f.z+s*1.85+c*0.45,0.45,0.01,0.42,ang,[0.93,0.92,0.88]);}
+    else if(f.k==='tv'){                                    // the TV camera on its tripod, still where Armstrong set it
+      for(var t=0;t<3;t++){var at=t*2.094;seg(B,[f.x+Math.cos(at)*0.5,y,f.z+Math.sin(at)*0.5],[f.x,y+1.2,f.z],0.03,ALU);}
+      box(B,f.x,y+1.32,f.z,0.17,0.11,0.13,0.6,[0.15,0.15,0.16]);box(B,f.x+0.16,y+1.32,f.z+0.1,0.05,0.05,0.05,0.6,[0.06,0.06,0.07]);}
+    else if(f.k==='lrrr'){                                  // the reflector panel, tilted toward Earth
+      box(B,f.x,y+0.28,f.z,0.23,0.03,0.23,0,[0.55,0.56,0.6],-0.55);for(t=0;t<4;t++){var al=t*1.571+0.785;seg(B,[f.x+Math.cos(al)*0.28,y,f.z+Math.sin(al)*0.28],[f.x+Math.cos(al)*0.18,y+0.26,f.z+Math.sin(al)*0.18],0.025,ALU);}}
+    else if(f.k==='cover'){box(B,f.x,y+0.02,f.z,0.25,0.015,0.25,0.4,WHT);}
+    else if(f.k==='psep'){                                  // the seismometer and its two solar wings (1.87 × 0.33 m, tilted 30°)
+      box(B,f.x,y+0.3,f.z,0.28,0.3,0.28,0,[0.70,0.62,0.40]);
+      [-1,1].forEach(function(sg){box(B,f.x+sg*1.0,y+0.45,f.z,0.93,0.02,0.165,0,[0.18,0.20,0.32],sg*0.52);});}
+    else if(f.k==='alscc'){emitIco(B,f.x,y+0.06,f.z,0.14,0.09,0.12,0.7,77,0.38,false,0.56,0.55,0.53,1);}
+    else if(f.k==='rock'){var w=f.w||0.6,h=f.h||w*0.5,sd=Math.floor((f.x*91+f.z*53)*13)&0x7fffffff;
+      var bc=WD.blockC||[0.5,0.49,0.47];emitIco(B,f.x,y+h*0.3,f.z,w*0.5,h*0.6,w*0.42,(sd%628)/100,sd,0.38,false,Math.min(1,bc[0]*1.15),Math.min(1,bc[1]*1.15),Math.min(1,bc[2]*1.15),1);}
+  });
+  B.upload();F.upload();};
+/* the old procedural stand-in and the Society's plinth go: nothing invented stands at the site */
+STY.buildMarker=function(){A11.build();};
+R27.bM=A11.B;
+/* bootprints draw right after the capsule (the object shader is bound then), pushed slightly toward the camera so they sit on the ground */
+A11.drawF=function(){var F=A11.F;if(!(A11.on&&F.n&&WD.key==='moon'&&!WD.sb))return;
+  gl.uniform3f(PO.u.uOff,F.ax-AX,0,F.az-AZ);gl.uniform1f(PO.u.uTint,0);gl.uniform1f(PO.u.uGloss,0.05);
+  gl.bindBuffer(gl.ARRAY_BUFFER,F.buf);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);
+  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);drawB(F);gl.disable(gl.POLYGON_OFFSET_FILL);};
+(function(){var u0=useProg;useProg=function(P){A11.prog=P;return u0.apply(this,arguments);};
+  var d0=drawB;drawB=function(B){d0.apply(this,arguments);if(B!==bCapsule||!A11.on||WD.key!=='moon'||WD.sb)return;
+    if(A11.prog===PO)A11.drawF();
+    else if(A11.prog===PD&&A11.B.n){var H=A11.B;gl.uniform3f(PD.u.uOff,H.ax-AX,0,H.az-AZ);gl.bindBuffer(gl.ARRAY_BUFFER,H.buf);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);d0(H);}};})();  // the hardware casts real-time shadows
+/* labels and scanning: every named crater, boulder and piece of hardware */
+A11.NOPAY={};
+A11.FACT={
+ lm:['Eagle’s descent stage','The lower half of the lunar module Eagle. Armstrong and Aldrin lifted off from its deck on 21 July 1969 after 21½ hours on the Moon. The plaque on the ladder leg reads: “Here men from the planet Earth first set foot upon the Moon, July 1969 A.D. We came in peace for all mankind.”'],
+ flag:['US flag','Planted 10.7 m from the lander. Aldrin watched the ascent engine’s exhaust knock it over at liftoff.'],
+ tv:['Television camera','The black-and-white camera that broadcast the first steps. Armstrong moved it on its tripod to the northwest; it was left here.'],
+ swc:['Solar Wind Composition site','An aluminium foil on a pole hung here to catch solar-wind particles. It was rolled up and taken home; only the site remains.'],
+ lrrr:['Laser Ranging Retroreflector','An array of 100 corner-cube prisms. Observatories still bounce lasers off it to measure the Earth–Moon distance to centimetres.'],
+ cover:['Reflector cover','The retroreflector’s cover, discarded nearby. Orbiter images still show it.'],
+ psep:['Passive Seismic Experiment','A solar-powered seismometer with two panels. It recorded moonquakes and impacts for three weeks.'],
+ alscc:['ALSCC rock','The rock photographed by the Apollo Lunar Surface Close-up Camera, as plotted on the photogrammetric map.']};
+var ct0=collectTargets;
+collectTargets=function(){ct0();if(!A11.on||!running)return;
+  var L=[],px=player.x-A11.x,pz=player.z-A11.z;
+  A11.feats.forEach(function(f){var d=Math.hypot(f.x-px,f.z-pz);if(d>260)return;
+    if(f.k==='rock'&&!f.name&&(f.w||0)<0.7)return;if(f.k==='crater'&&!f.name&&f.r<2.5)return;L.push([d,f]);});
+  L.sort(function(a,b){return a[0]-b[0];});L=L.slice(0,40);
+  L.forEach(function(e){var f=e[1],x=f.x+A11.x,z=f.z+A11.z,y=sample(x,z),fa=A11.FACT[f.k],lab,fact,src;
+    if(fa){lab=fa[0];fact=fa[1];src='Position: Apollo Lunar Surface Journal photogrammetric map, registered to LROC NAC M175124932R.';}
+    else if(f.k==='crater'){var D=(2*f.r).toFixed(f.r<5?1:0);lab=f.name||('Crater, '+D+' m');
+      fact=f.name==='Little West crater'?'About 30 m across and 60 m east of Eagle. Late in the moonwalk Armstrong ran out to its rim to photograph it: the farthest either astronaut went. Named by the IAU in 2017.':
+        (f.name&&f.name.indexOf('Double')===0?'Two overlapping craters 10 m west of the ladder. Aldrin’s panorama 2 was taken from the rim; the western one is younger and sharper.':
+        (f.name?'A '+D+' m crater lettered on the Apollo 11 photogrammetric map.':'A '+D+' m crater'+(f.d?' about '+f.d.toFixed(1)+' m deep':'')+', measured from the Lunar Reconnaissance Orbiter image.'));
+      src=f.src||'LROC NAC';}
+    else{var Wd=(f.w||0.6).toFixed(1);lab=f.name||('Boulder, '+Wd+' m');fact=f.name?f.name+', about '+Wd+' m across, located from the Apollo 11 surface photographs.':'A boulder about '+Wd+' m across, seen with its shadow in the orbiter image.';src=f.src||'LROC NAC';}
+    if(fa||f.name)A11.NOPAY[lab]=1;
+    targets.push({key:'A11'+f.k+(f.name||'')+Math.round(f.x*10)+'_'+Math.round(f.z*10),kind:'land',name:lab,ft:f.k==='crater'&&f.name==='Little West crater'?'crater':(fa?'probe':'sbf'),
+      fact:fact,src:src,D:f.r?2*f.r:undefined,x:x,y:y+(f.k==='crater'?1.2:f.k==='lm'?3.6:1.0),z:z,cls:'land',label:lab});});};
+/* walking into the hardware */
+A11.push=function(){if(!A11.on||!running)return;var dx=player.x-A11.x,dz=player.z-A11.z;
+  A11.feats.forEach(function(f){var r=f.k==='lm'?2.3:f.k==='rock'?(f.w||0)*0.45:f.k==='psep'?0.35:0;if(r<0.3)return;
+    var ex=dx-f.x,ez=dz-f.z,d=Math.hypot(ex,ez);if(d<r&&d>1e-3){player.x+=ex/d*(r-d);player.z+=ez/d*(r-d);dx=player.x-A11.x;dz=player.z-A11.z;}});};
+setInterval(A11.push,50);
+/* the trial walks to Eagle itself now */
+try{STY.T[1][1]='Walk to the Apollo 11 descent stage';}catch(e){}
+A11.load();
+
+/* labelled by NASA or on the Apollo maps: a scan opens the record but earns nothing */
+(function(){var aw0=award;award=function(id,label,base){if(A11.on&&/^L:moon:/.test(id)&&A11.NOPAY[label])return 0;return aw0.apply(this,arguments);};})();
+
+===== FILE: game/r306/upg.js =====
+
+/* ============ Round 30.6: every suit upgrade now has its own model (ChatGPT batches 6–9, v2) ============
+   Torso: one outer layer, the highest owned in this order (innermost first): thermal liner, aerogel, reflective film,
+   heat-sink tiles, radiation vest, polyethylene, boron, tantalum, multilayer blanket, water jacket, heavy shielding.
+   Under it, always: the outer fabric (abrasion layer or lunar fabric), the seal rings and the patch-kit pouch.
+   On the pack: the spare cylinder underneath, the battery or high-capacity cells on the side. */
+(function(){
+var S=R30.SLOTS,find=function(k){return S.filter(function(s){return s.k===k;})[0];};
+find('Torso').o=[{id:'',n:'Pressure fabric'},{id:'Overlay_ThermalLiner',k:'ins1',n:'Thermal liner'},{id:'Overlay_Aerogel',k:'cold4',n:'Aerogel insulation'},
+  {id:'Overlay_Reflective',k:'hot1',n:'Reflective film'},{id:'Overlay_HeatSink',k:'hot2',n:'Heat-sink tiles'},{id:'Overlay_RadVest',k:'rad1',n:'Radiation vest'},
+  {id:'Overlay_RadVest_Poly',k:'rad2',n:'Polyethylene vest'},{id:'Overlay_RadVest_Boron',k:'radx',n:'Boron vest'},{id:'Overlay_RadVest_Tantalum',k:'rad3b',n:'Tantalum vest'},
+  {id:'Overlay_Blanket',k:'ins3',n:'Multilayer blanket'},{id:'Overlay_WaterJacket',k:'rad3',n:'Water jacket'},{id:'Overlay_HeavyShield',k:'rad4',n:'Heavy shielding'}];
+find('Battery').o.push({id:'PLSS_Addon_Cells',k:'pow2',n:'High-capacity cells'});
+find('Gloves').o.splice(1,0,{id:'Glove_Insulated',k:'glove1',n:'Insulated gloves'});
+var at=S.indexOf(find('Guards'));
+S.splice(at,0,{k:'Fabric',t:'Outer fabric',o:[{id:'',n:'Pressure fabric'},{id:'Overlay_Abrasion',k:'abr7',n:'Abrasion layer'},{id:'Overlay_LunarFabric',k:'abr9',n:'Lunar-grade fabric'}]},
+  {k:'Seals',t:'Seals',o:[{id:'',n:'Standard seals'},{id:'Seals_Fluorocarbon',k:'seal1',n:'Fluorocarbon seals'},{id:'Seals_SelfHealing',k:'seal2',n:'Self-healing seals'},{id:'Seals_Cryo',k:'seal3',n:'Cryogenic seals'}]},
+  {k:'Pouch',t:'Belt pouch',o:[{id:'',n:'None'},{id:'Seals_PatchKit',k:'sealkit',n:'Seal patch kit'}]});
+S.splice(S.indexOf(find('Battery'))+1,0,{k:'Spare',t:'Spare air',o:[{id:'',n:'None'},{id:'PLSS_Addon_SpareCylinder',k:'air1',n:'Spare air cylinder'}]});
+// the separate tier models carry their own colours, so the old panel recolour only applies to the original vest
+var lk0=R30.look;R30.look=function(){var L=lk0();if(L.Torso!=='Overlay_RadVest')L.panel=null;return L;};
+/* the explorer in the world */
+var pa0=R30.parts;R30.parts=function(W,L){var P=pa0(W,L),hard=L.Suit==='HardShell';
+  function add(id){if(id&&W[id])P=P.concat(W[id].map(R30.dec));}
+  if(L.Spare)add(L.Spare);
+  if(!hard){add(L.Fabric);add(L.Seals);add(L.Pouch);}
+  return P;};
+/* the fitting bay */
+var bs0=R30.bayScene;R30.bayScene=function(t){bs0(t);var B=R30.bay,L=B.L,A=B.anim,W=B.W;if(!W)return;
+  var root=R30.baySuitM(),hard=L.Suit==='HardShell';
+  function part(name,at,draw){var m=R30.bayModel(name);if(!m){R30.bayLoad(name);return;}R30.bayWalk(m,at,{draw:draw},L);}
+  function lay(k){return A&&A.sock===k&&A.phase==='in'?{dis:0,disY:A.disY}:null;}
+  if(L.Spare&&W.PLSS)part(L.Spare,W.PLSS,lay('Spare'));
+  if(!hard){if(L.Fabric)part(L.Fabric,root,lay('Fabric'));if(L.Seals)part(L.Seals,root,lay('Seals'));if(L.Pouch)part(L.Pouch,root,lay('Pouch'));}};
+R30.FOCUS2.Fabric='Overview';R30.FOCUS2.Seals='Overview';R30.FOCUS2.Pouch='Torso';R30.FOCUS2.Spare='Torso';
+})();
+
+===== FILE: game/r306/markers.js =====
+
+/* ============ Round 30.6: things already scanned shrink to a small faint dot ============ */
+(function(){
+function seen(t){var S=save.seen||{};if(S[t.key])return true;
+  if(t.kind==='land'&&(save.paid['L:'+WD.key+':'+t.name]||save.marks[t.name]))return true;
+  if(t.kind==='zone'&&t.zn&&save.samples[t.zn.id])return true;
+  if(t.kind==='form'&&t.f&&(save.paid['F:'+t.f.id]||save.names[t.f.id]))return true;
+  if(t.kind==='sbf'&&save.paid['F:'+WD.key+':'+t.key])return true;
+  if(t.kind==='sky'&&t.b&&save.paid['S:'+WD.key+':'+t.b.k])return true;
+  return false;}
+var oc0=openCard;openCard=function(t){var r=oc0.apply(this,arguments);try{if(t&&t.key){save.seen=save.seen||{};if(!save.seen[t.key]){save.seen[t.key]=1;persist();}}}catch(e){}return r;};
+var um0=updateMarkers;updateMarkers=function(dt){
+  for(var i=0;i<targets.length;i++)targets[i].el=null;
+  um0.apply(this,arguments);
+  for(i=0;i<targets.length;i++){var t=targets[i];if(!t.el||t.kind==='cap')continue;t.el.classList.toggle('done',seen(t));}};
+R27.css('.mk.done .ring{display:block!important;left:-4px!important;top:-4px!important;width:8px!important;height:8px!important;border:0!important;background:rgba(255,255,255,.38)!important;box-shadow:none!important}'+
+  '.mk.done .ring::after{inset:-12px}.mk.done .lbl{opacity:0!important;transition:opacity .2s}.mk.done.aim .lbl{opacity:.85!important}.mk.done.aim .ring{background:rgba(255,255,255,.7)!important}');
+})();

@@ -1,0 +1,37 @@
+{
+ "grids": {
+  "marsG": {
+   "w": 1440,
+   "h": 720,
+   "file": "marsG.i16.json",
+   "t": "i16"
+  },
+  "marsM": {
+   "w": 1440,
+   "h": 720,
+   "file": "marsM.u8.json",
+   "t": "u8"
+  },
+  "marsW": [],
+  "marsI": {
+   "w": 1440,
+   "h": 720,
+   "file": "marsI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "marsT": "marsT.jpg"
+ },
+ "vals": {
+  "ax": [
+   3389500.0,
+   3389500.0,
+   3389500.0
+  ],
+  "srcG": "MGS MOLA laser altimetry, heights above the areoid (PDS MEGDR, 4 pixels per degree)",
+  "realT": 1,
+  "srcT": "Viking colour mosaic, USGS Astrogeology",
+  "realG": 1
+ }
+}

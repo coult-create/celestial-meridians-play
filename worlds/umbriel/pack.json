@@ -1,0 +1,33 @@
+{
+ "grids": {
+  "umbrielG": {
+   "w": 1440,
+   "h": 720,
+   "file": "umbrielG.i16.json",
+   "t": "i16"
+  },
+  "umbrielM": {
+   "w": 1440,
+   "h": 720,
+   "file": "umbrielM.u8.json",
+   "t": "u8"
+  },
+  "umbrielW": [],
+  "umbrielI": {
+   "w": 1440,
+   "h": 720,
+   "file": "umbrielI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "umbrielT": "umbrielT.jpg"
+ },
+ "vals": {
+  "ax": [
+   584700,
+   584700,
+   584700
+  ]
+ }
+}

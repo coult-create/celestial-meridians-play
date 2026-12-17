@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "atlasR": {
+   "w": 720,
+   "h": 360,
+   "file": "atlasR.u16.json",
+   "t": "u16",
+   "rmin": 8930.856815964204,
+   "rmax": 24132.307060703977
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

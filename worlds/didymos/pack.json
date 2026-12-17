@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "didymosR": {
+   "w": 360,
+   "h": 180,
+   "file": "didymosR.u16.json",
+   "t": "u16",
+   "rmin": 257.33026754041674,
+   "rmax": 448.8458841523823
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "DART SPC global shape model didymos_g_9309mm v003 (Daly et al. 2023, NASA PDS)"
+ }
+}

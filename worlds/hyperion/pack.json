@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "hyperionR": {
+   "w": 720,
+   "h": 360,
+   "file": "hyperionR.u16.json",
+   "t": "u16",
+   "rmin": 66208.84649505292,
+   "rmax": 184597.67189605488
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

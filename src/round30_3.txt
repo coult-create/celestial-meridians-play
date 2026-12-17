@@ -1,0 +1,79 @@
+Round 30.3 (Dec 16): the opening plays only when a new career starts (and from Watch the opening, ?intro, #opening).
+On moons, the landing view keeps the parent planet in frame with the feature in front where both fit.
+Apply after install_op6.py.
+
+===== FILE: game/r303/install_r303.py =====
+"""Round 30.3 on top of 30.2: the opening only starts a new career; moon landings frame the feature and the planet.
+Usage: python3 install_r303.py in.html out.html frame.js"""
+import sys
+src,dst,fj=sys.argv[1:4]
+s=open(src).read()
+a="var force=/[?&]intro\\b/.test(location.search)||location.hash==='#opening';\nif(force||!seen())play();"
+assert a in s
+s=s.replace(a,"/* Round 30.3: no autoplay on launch; a new career plays it (R27 story.begin), ?intro or #opening forces it */\nvar force=/[?&]intro\\b/.test(location.search)||location.hash==='#opening';\nif(force)play();")
+m="R30.tick=function(dt){"
+assert s.count(m)==1
+s=s.replace(m,open(fj).read()+'\n'+m)
+s=s.replace('Round 30.2</title>','Round 30.3</title>')
+open(dst,'w').write(s);print('ok')
+
+===== FILE: game/r303/frame.js =====
+/* Round 30.3: on a moon, start facing the feature with the parent planet in view where both fit.
+   Forward is (sin yaw, -cos yaw) in local x (east) and z (south). SAT is the local direction to the planet. */
+var R303={};
+R303.wrap=function(a){return Math.atan2(Math.sin(a),Math.cos(a));};
+R303.sky=function(){                       // the planet's yaw and altitude, or null if it can't share a view with the ground
+  if(!WD||WD.sb||!(WD.satSin>1e-4))return null;
+  var alt=Math.asin(Math.max(-1,Math.min(1,SAT[1])));
+  if(alt<0.035||alt>0.56)return null;
+  return {yaw:Math.atan2(SAT[0],-SAT[2]),alt:alt};};
+R303.pitch=function(alt){return alt>0.30?Math.min(0.12,alt-0.36):-0.12;};   // a high planet: look up enough to clear the HUD
+(function(){
+var fs0=findStart;
+findStart=function(site){
+  var o=fs0(site),P;
+  try{
+    P=R303.sky();if(!P){findStart.last=null;return o;}
+    var c=null,i,st=site.start;
+    if(st==='crater'||st==='gcrater'){for(i=0;i<PA.craters.length;i++)if(PA.craters[i].name===site.feat){c=PA.craters[i];break;}}
+    else if(st==='pit'&&PA.pits.length)c=PA.pits[0];
+    else if(st==='peak'&&PA.craters.length)c=PA.craters[0];
+    if(c){                                 // a round feature: stand on the side away from the planet, so it rises behind the feature
+      var d=Math.hypot(o.x-c.x,o.z-c.z);
+      o.x=c.x-Math.sin(P.yaw)*d;o.z=c.z+Math.cos(P.yaw)*d;o.yaw=P.yaw;
+    }else if(st==='origin'){o.yaw=P.yaw;}  // a region, not a point: face the planet
+    else{
+      var dY=R303.wrap(P.yaw-o.yaw);
+      if((st==='stripe'||st==='canyon')&&Math.abs(dY)>Math.PI/2){   // a rift or canyon looks the same from either side: cross to the planet's side
+        var list=st==='stripe'?PA.stripes:PA.canyons,pl=null;for(i=0;i<list.length;i++)if(list[i].name===site.feat){pl=list[i];break;}
+        if(pl){polyDist(pl,o.x,o.z);var off=Math.abs(qD);o.x+=Math.sin(o.yaw)*2*off;o.z-=Math.cos(o.yaw)*2*off;o.yaw=R303.wrap(o.yaw+Math.PI);dY=R303.wrap(P.yaw-o.yaw);}
+      }
+      if(Math.abs(dY)<=0.65)o.yaw=R303.wrap(o.yaw+Math.sign(dY)*Math.max(0,Math.abs(dY)-0.22));  // turn toward the planet only while the feature stays in view
+    }
+    findStart.last={x:o.x,z:o.z,yaw:o.yaw,framed:Math.abs(R303.wrap(P.yaw-o.yaw))<0.45};
+  }catch(e){console.warn('r30.3 framing',e);}
+  return o;
+};
+/* after landing, R20.face turns to the nearest feature. On a moon, keep the planned view if it holds the planet,
+   otherwise prefer a feature that lines up with the planet, otherwise nudge toward the planet if the feature stays in view */
+var f0=R20.face;
+R20.face=function(){
+  var best=f0();
+  try{
+    var P=R303.sky();if(!P)return best;
+    var L=findStart.last;
+    if(L&&L.framed&&Math.hypot(player.x-L.x,player.z-L.z)<200){cam.yaw=L.yaw;}
+    else{
+      var bestSc=1e18,al=null,aSc=1e18;
+      (targets||[]).forEach(function(t){if(t.kind==='cap'||t.kind==='sky'||t.key==='BIN'||t.sub==='boulder')return;
+        var d=Math.hypot(t.x-player.x,t.z-player.z);if((d<5&&t.kind!=='land')||d>6000)return;
+        var w=t.kind==='land'?0.35:t.kind==='jet'?0.5:t.kind==='zone'?0.8:1,sc=d*w;if(sc<bestSc)bestSc=sc;
+        var by=Math.atan2(t.x-player.x,-(t.z-player.z));if(Math.abs(R303.wrap(by-P.yaw))<0.45&&sc<aSc){aSc=sc;al=t;}});
+      if(al&&aSc<=bestSc*3){best=al;cam.yaw=Math.atan2(al.x-player.x,-(al.z-player.z));}
+      if(!best)cam.yaw=P.yaw;
+      else{var dY=R303.wrap(P.yaw-cam.yaw);if(Math.abs(dY)<=0.65)cam.yaw=R303.wrap(cam.yaw+Math.sign(dY)*Math.max(0,Math.abs(dY)-0.22));}
+    }
+    player.heading=cam.yaw;cam.pitch=R303.pitch(P.alt);
+  }catch(e){console.warn('r30.3 face',e);}
+  return best;};
+})();

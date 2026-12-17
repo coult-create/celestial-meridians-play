@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "antiopebR": {
+   "w": 360,
+   "h": 180,
+   "file": "antiopebR.u16.json",
+   "t": "u16",
+   "rmin": 36636.61164793889,
+   "rmax": 45862.52859274215
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Generated shape (game invention), sized to published component dimensions (Descamps et al. 2007; Marchis et al.)"
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "grids": {
+  "charonG": {
+   "w": 1440,
+   "h": 720,
+   "file": "charonG.i16.json",
+   "t": "i16"
+  },
+  "charonM": {
+   "w": 1440,
+   "h": 720,
+   "file": "charonM.u8.json",
+   "t": "u8"
+  },
+  "charonW": [],
+  "charonI": {
+   "w": 1440,
+   "h": 720,
+   "file": "charonI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "charonT": "charonT.jpg"
+ },
+ "vals": {
+  "ax": [
+   606000.0,
+   606000.0,
+   606000.0
+  ],
+  "srcG": "New Horizons stereo elevation, encounter hemisphere, 300 m (Schenk et al. 2018, USGS Astrogeology)",
+  "realT": 1,
+  "srcT": "New Horizons LORRI mosaic, NASA/JHUAPL/SwRI; colour from New Horizons MVIC images",
+  "realG": 0.5
+ }
+}

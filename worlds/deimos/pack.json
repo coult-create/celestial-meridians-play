@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "deimosR": {
+   "rmin": 4105.039501610761,
+   "rmax": 7834.7571178713715,
+   "w": 720,
+   "h": 360,
+   "file": "deimosR.u16.json",
+   "t": "u16"
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "STAND-IN: triaxial ellipsoid (15.6 x 12 x 10.2 km) with Gazetteer craters and a dust-softened south basin until the Ernst et al. shape model arrives."
+ }
+}

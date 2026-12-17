@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "panR": {
+   "w": 720,
+   "h": 360,
+   "file": "panR.u16.json",
+   "t": "u16",
+   "rmin": 10033.852036945373,
+   "rmax": 20416.6260786725
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

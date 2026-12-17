@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "epimetheusR": {
+   "w": 720,
+   "h": 360,
+   "file": "epimetheusR.u16.json",
+   "t": "u16",
+   "rmin": 44299.45078661434,
+   "rmax": 75343.84734809726
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

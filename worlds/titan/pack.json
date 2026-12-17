@@ -1,0 +1,14 @@
+{
+ "grids": {
+  "titU": {
+   "w": 720,
+   "h": 360,
+   "file": "titU.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "titI": "titI.jpg"
+ },
+ "vals": {}
+}

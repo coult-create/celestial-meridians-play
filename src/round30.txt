@@ -1,0 +1,1002 @@
+Celestial Meridians: Round 30 and 30.1 sources, bundled. Each section starts with ===== FILE: <name> =====.
+
+===== FILE: src/round30/README.txt =====
+Celestial Meridians, Round 30 source (Dec 14, 2026)
+
+r30_world.js     The new explorer in the world (Field-detail parts composed into nine moving groups, chosen from what you own),
+                 suit colours, capsule v3 (hatch, folding struts, three engines) and the antenna spring (touchdown and lift-off kicks, wind).
+r30_bay.js       The fitting bay: its own WebGL renderer and glTF loader with textures, the set (deck, rack, cranes), camera,
+                 crane and lay-on animations, readout card, Parts and Colours tabs, hooks into purchases and the outfitter blueprint.
+install30.py     Patches the Round 29.1 index.html: python3 install30.py round29/index.html out/index.html r30_world.js r30_bay.js
+                 It also moves round 29.1's planet block inside the main script (it was outside and never ran) and resets the
+                 gas giants' centre longitudes for the new maps.
+glb.py, conv.py, build_models.py
+                 Convert ChatGPT's kits (Explorer-Survey, Pressure-Helmets, PLSS-Kit-02, Protection-Kit-03, Capsule-Kit-v3)
+                 into assets/models/r30: explorer_world.json, capsule_v3.json, and bay/*.glb.json (the HD models, base64).
+Planet maps: Outer-Worlds-v2 4K maps downsampled to 2048x1024; Saturn-rings.png as is.
+Mars ground map (worlds/mars/marsT.jpg): the old map's detail with the Dec 12 map's colour at low frequency, same mean brightness.
+
+Round 30.1 (Dec 15, 2026)
+r30_hubs.js      The eight hubs: per-hub models (assets/stations/r30/hub_<key>.json), spin for 1 g at each ring's floor,
+                 Messina's counter-rotating second wheel, Ishtar as a Venus aerostat (Venus gravity, cloud sky).
+r30_bay2.js      The fitting bay set from Fitting-Bay.glb: its cameras, six spotlights, two service arms driven by two-link
+                 reaching (they grip and carry parts), the turntable for packs and batteries, gloves and boots.
+hubs.py          Converts Eight-Hubs/Models/*.glb to the station view's part format; ring rooms become named sectors.
+Installer: python3 install30.py round29/index.html out/index.html r30_world.js r30_hubs.js r30_bay.js r30_bay2.js
+
+
+===== FILE: src/round30/build_models.py.txt =====
+import sys, json, os, base64
+sys.path.insert(0,'/home/claude/tools')
+from conv import world, capsule
+K='/home/claude/kits'; O='/home/claude/build/assets/models/r30'
+S=1.0  # metres as authored; the game scales in JS
+PIV={'Helmet':(0,1.605,0),'PLSS':(0,1.32,0.155),'Knee_L':(-0.124,0.5,0),'Knee_R':(0.124,0.5,0),'Elbow_L':(-0.318,1.2,0),'Elbow_R':(0.318,1.2,0)}
+W={}
+W['base']=world(K+'/plss/Explorer-Survey-Field.glb')
+for h in ['IR','Hardened','WideView','AntiGlare']: W['Helmet_'+h]=world(K+'/helmets/Models/Helmet_%s-Field.glb'%h,offset=PIV['Helmet'],socket_root='Helmet')
+for p in ['TwinBottles','Rebreather','Cooling','Heater','Battery']: W['PLSS_'+p]=world(K+'/plss/Models/PLSS_%s-Field.glb'%p,offset=PIV['PLSS'],socket_root='PLSS')
+for o in ['RadVest','WaterJacket','Blanket','HeavyShield']: W['Overlay_'+o]=world(K+'/prot/Models/Overlay_%s-Field.glb'%o)
+W['Guards']=sum([world(K+'/prot/Models/Guard_%s-Field.glb'%s,offset=PIV[s],socket_root=s) for s in ['Knee_L','Knee_R','Elbow_L','Elbow_R']],[])
+W['HardShell']=world(K+'/prot/Models/Explorer_HardShell-Field.glb')
+GB=K+'/k_Gloves-Boots-04/Models/'
+LP={'Glove_L':(-0.318,0.89189,-0.07867),'Glove_R':(0.318,0.89189,-0.07867),'Boot_L':(-0.124,0.16,0),'Boot_R':(0.124,0.16,0)}
+W['Glove_Heated']=sum([world(GB+'Glove_Heated_%s-Field.glb'%s,offset=LP['Glove_'+s],socket_root='Glove_'+s) for s in 'LR'],[])
+for b in ['Thermal','Traction']: W['Boot_'+b]=sum([world(GB+'Boot_%s_%s-Field.glb'%(b,s),offset=LP['Boot_'+s],socket_root='Boot_'+s) for s in 'LR'],[])
+json.dump(W,open(O+'/explorer_world.json','w'),separators=(',',':'))
+json.dump(capsule(K+'/capsule/Capsule-v3.glb'),open(O+'/capsule_v3.json','w'),separators=(',',':'))
+# the fitting bay draws the full-detail models with their textures
+bay={'Explorer':K+'/plss/Explorer-Survey-HD.glb','HardShell':K+'/prot/Models/Explorer_HardShell.glb'}
+for h in ['IR','Hardened','WideView','AntiGlare']: bay['Helmet_'+h]=K+'/helmets/Models/Helmet_%s.glb'%h
+for p in ['TwinBottles','Rebreather','Cooling','Heater','Battery']: bay['PLSS_'+p]=K+'/plss/Models/PLSS_%s.glb'%p
+for o in ['RadVest','WaterJacket','Blanket','HeavyShield']: bay['Overlay_'+o]=K+'/prot/Models/Overlay_%s.glb'%o
+for s in ['Knee_L','Knee_R','Elbow_L','Elbow_R']: bay['Guard_'+s]=K+'/prot/Models/Guard_%s.glb'%s
+for s in 'LR':
+  bay['Glove_Heated_'+s]=K+'/k_Gloves-Boots-04/Models/Glove_Heated_%s.glb'%s
+  for b in ['Thermal','Traction']: bay['Boot_%s_%s'%(b,s)]=K+'/k_Gloves-Boots-04/Models/Boot_%s_%s.glb'%(b,s)
+bay['FittingBay']=K+'/k_Fitting-Bay-05/Fitting-Bay.glb'
+for k,p in bay.items():
+  json.dump({'b64':base64.b64encode(open(p,'rb').read()).decode()},open(O+'/bay/%s.glb.json'%k,'w'))
+for f in sorted(os.listdir(O))+['bay/'+x for x in sorted(os.listdir(O+'/bay'))]:
+  if f.endswith('json'):print(os.path.getsize(O+'/'+f),f)
+
+
+===== FILE: src/round30/conv.py.txt =====
+"""Round 30 model converter.
+world(): a .glb -> the game's world format: per mesh node, vertices (position, normal, linear colour, glow),
+indices, colour channel per vertex. Textured triangles get one colour each, sampled from the texture.
+capsule(): Capsule-v3.glb -> the round-19 group format (vertices relative to each group's pivot)."""
+import sys, json, base64, numpy as np
+sys.path.insert(0, '/home/claude/tools')
+from glb import GLB, walk
+
+SOCK = {'Explorer', 'Helmet', 'PLSS', 'Hip_L', 'Hip_R', 'Knee_L', 'Knee_R', 'Boot_L', 'Boot_R', 'Shoulder_L', 'Shoulder_R',
+        'Elbow_L', 'Elbow_R', 'Glove_L', 'Glove_R', 'Scanner_R', 'Radiator_L', 'Radiator_R', 'PLSS_Addon_Battery'}
+CHAN = {'Ochre pressure fabric': 1, 'Rescue enamel': 1, 'Ivory ceramic': 2, 'Brass': 3, 'Shield_panel': 4}
+
+def s2l(c): c = np.asarray(c, float); return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+def b64(a): return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+def matinfo(g, mi, imgs):
+    m = (g.j.get('materials') or [{}])[mi] if mi is not None else {}
+    pb = m.get('pbrMetallicRoughness', {})
+    col = np.array(pb.get('baseColorFactor', [0.7, 0.7, 0.7, 1])[:3], float)
+    met = pb.get('metallicFactor', 1.0)
+    em = m.get('emissiveFactor')
+    es = m.get('extensions', {}).get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 1)
+    tex = None
+    if 'baseColorTexture' in pb:
+        src = g.j['textures'][pb['baseColorTexture']['index']]['source']
+        if src not in imgs: imgs[src] = s2l(np.asarray(g.image(src)).astype(float)[:, :, :3] / 255)
+        tex = imgs[src]
+    name = m.get('name', '')
+    ch = CHAN.get(name, 0)
+    if m.get('extras', {}).get('colorChannel'): ch = {'primary': 1, 'secondary': 2, 'tertiary': 3}[m['extras']['colorChannel']]
+    glow = bool(em and max(em) > 0.05)
+    return dict(name=name, col=col, met=met, tex=tex, ch=ch, glow=glow, em=np.array(em or [0, 0, 0]) * min(es, 2.5))
+
+def tri_tex(tex, uv, I):
+    h, w, _ = tex.shape
+    A, B, C = uv[I[:, 0]], uv[I[:, 1]], uv[I[:, 2]]
+    out = np.zeros((len(I), 3))
+    pts = [(1/3, 1/3, 1/3), (0.6, 0.2, 0.2), (0.2, 0.6, 0.2), (0.2, 0.2, 0.6)]
+    for a, b, c in pts:
+        p = A * a + B * b + C * c
+        x = np.clip((p[:, 0] % 1) * w, 0, w - 1).astype(int); y = np.clip((p[:, 1] % 1) * h, 0, h - 1).astype(int)
+        out += tex[y, x]
+    return out / len(pts)
+
+def world(path, offset=(0, 0, 0), scale=1.0, keep=None, socket_root=None):
+    g = GLB(path); imgs = {}; parts = []
+    def fn(i, nd, W, pth):
+        if 'mesh' not in nd: return
+        sock = None
+        for nm in reversed(pth[:-1]):
+            if nm in SOCK: sock = nm; break
+        sock = sock or socket_root or 'Explorer'
+        if sock == 'PLSS_Addon_Battery': sock = 'PLSS'
+        if keep and not keep(nd.get('name', ''), sock): return
+        VV, II, CC = [], [], []; nv = 0
+        for pr in g.j['meshes'][nd['mesh']]['primitives']:
+            if pr.get('mode', 4) != 4: continue
+            P = g.acc(pr['attributes']['POSITION']).astype(float)
+            N = g.acc(pr['attributes']['NORMAL']).astype(float) if 'NORMAL' in pr['attributes'] else None
+            I = g.acc(pr['indices']).astype(np.int64).reshape(-1, 3) if 'indices' in pr else np.arange(len(P)).reshape(-1, 3)
+            Pw = (P @ W[:3, :3].T + W[:3, 3]) * scale + np.array(offset) * scale
+            Nw = N @ W[:3, :3].T if N is not None else np.zeros_like(P)
+            Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-9)
+            mi = matinfo(g, pr.get('material'), imgs)
+            k = 0.8 if mi['met'] > 0.5 else 0.88
+            if mi['glow']:
+                base = np.maximum(mi['em'], mi['col']) * 2.2; gl = 1.0
+            else:
+                base = mi['col'] * k; gl = 0.0
+            if mi['tex'] is not None and 'TEXCOORD_0' in pr['attributes']:
+                uv = g.acc(pr['attributes']['TEXCOORD_0']).astype(float)
+                tc = tri_tex(mi['tex'], uv, I) * mi['col'] * k
+                flat = I.reshape(-1)
+                v = np.zeros((len(flat), 10)); v[:, 0:3] = Pw[flat]; v[:, 3:6] = Nw[flat]
+                v[:, 6:9] = np.repeat(tc, 3, axis=0); v[:, 9] = gl
+                VV.append(v); II.append(np.arange(len(flat)) + nv); CC.append(np.full(len(flat), mi['ch'])); nv += len(flat)
+            else:
+                v = np.zeros((len(P), 10)); v[:, 0:3] = Pw; v[:, 3:6] = Nw; v[:, 6:9] = base; v[:, 9] = gl
+                VV.append(v); II.append(I.reshape(-1) + nv); CC.append(np.full(len(P), mi['ch'])); nv += len(P)
+        if not VV: return
+        V = np.concatenate(VV).astype(np.float32); Ix = np.concatenate(II); C = np.concatenate(CC).astype(np.uint8)
+        parts.append({'n': nd.get('name', ''), 's': sock, 'nv': len(V), 'ni': len(Ix), 'v': b64(V),
+                      'i': b64(Ix.astype(np.uint32 if len(V) > 65535 else np.uint16)), 'c': b64(C)})
+    walk(g, fn)
+    return parts
+
+def capsule(path):
+    """Capsule v3 in the round-19 group format. The model is turned half a turn so the hatch faces +z, as the game expects."""
+    g = GLB(path); imgs = {}
+    groups = [{'n': 'static'}]; gid = {}
+    V, I, G = [], [], []; nv = 0
+    RY = np.diag([-1.0, 1.0, -1.0])
+    def grp_of(pth):
+        for nm in reversed(pth[:-1]):
+            if nm.startswith('Whip_') or nm == 'Hatch' or nm.startswith('Strut_'): return nm
+        return 'static'
+    piv = {}
+    def fp(i, nd, W, pth):
+        piv[nd.get('name', '')] = RY @ W[:3, 3]
+    walk(g, fp)
+    def fn(i, nd, W, pth):
+        nonlocal nv
+        if 'mesh' not in nd: return
+        gn = grp_of(pth)
+        if gn == 'static': gid['static'] = 0
+        if gn not in gid:
+            gid[gn] = len(groups); e = {'n': gn.lower()}
+            p = piv.get(gn, np.zeros(3)); e['p'] = [round(float(x), 5) for x in p]
+            if gn == 'Hatch': e['a'] = [0, 1, 0]
+            elif gn.startswith('Strut_'):
+                r = np.array([p[0], 0, p[2]]); r /= np.linalg.norm(r); e['a'] = [round(float(-r[2]), 5), 0, round(float(r[0]), 5)]
+            elif gn.startswith('Whip_'): e['a'] = [1, 0, 0]
+            groups.append(e)
+        k = gid[gn]; p0 = np.array(groups[k].get('p', [0, 0, 0]))
+        for pr in g.j['meshes'][nd['mesh']]['primitives']:
+            P = g.acc(pr['attributes']['POSITION']).astype(float); N = g.acc(pr['attributes']['NORMAL']).astype(float)
+            Ix = g.acc(pr['indices']).astype(np.int64).reshape(-1, 3)
+            Pw = (P @ W[:3, :3].T + W[:3, 3]) @ RY.T; Nw = (N @ W[:3, :3].T) @ RY.T
+            Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-9)
+            if nd.get('name') == 'Capsule_body':     # a few stray triangles sit metres away from the hull
+                c = Pw[Ix].mean(1); Ix = Ix[np.hypot(c[:, 0], c[:, 2]) < 1.75]
+            mi = matinfo(g, pr.get('material'), imgs); kk = 0.8 if mi['met'] > 0.5 else 0.88
+            col = (np.maximum(mi['em'], mi['col']) * 2.2) if mi['glow'] else mi['col'] * kk
+            v = np.zeros((len(P), 10)); v[:, 0:3] = Pw - p0; v[:, 3:6] = Nw; v[:, 6:9] = col; v[:, 9] = 1.0 if mi['glow'] else 0.0
+            V.append(v); I.append(Ix.reshape(-1) + nv); G.append(np.full(len(P), k)); nv += len(P)
+    walk(g, fn)
+    V = np.concatenate(V).astype(np.float32); I = np.concatenate(I); G = np.concatenate(G).astype(np.uint8)
+    return {'groups': groups, 'nv': int(len(V)), 'ni': int(len(I)), 'v': b64(V), 'i': b64(I.astype(np.uint16 if len(V) < 65536 else np.uint32)), 'g': b64(G)}
+
+
+===== FILE: src/round30/glb.py.txt =====
+import struct,json,numpy as np
+CT={5126:np.float32,5125:np.uint32,5123:np.uint16,5121:np.uint8,5122:np.int16,5120:np.int8}
+NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
+class GLB:
+  def __init__(s,p):
+    d=open(p,'rb').read();n=struct.unpack('<I',d[12:16])[0];s.j=json.loads(d[20:20+n]);o=20+n;bl=struct.unpack('<I',d[o:o+4])[0];s.b=d[o+8:o+8+bl]
+  def acc(s,i):
+    a=s.j['accessors'][i];bv=s.j['bufferViews'][a['bufferView']];o=bv.get('byteOffset',0)+a.get('byteOffset',0);t=CT[a['componentType']];k=NC[a['type']]
+    st=bv.get('byteStride');n=a['count']
+    if st and st!=np.dtype(t).itemsize*k:
+      raw=np.frombuffer(s.b,np.uint8,count=st*(n-1)+np.dtype(t).itemsize*k,offset=o)
+      out=np.stack([np.frombuffer(raw[i*st:i*st+np.dtype(t).itemsize*k].tobytes(),t) for i in range(n)])
+    else: out=np.frombuffer(s.b,t,count=n*k,offset=o).reshape(n,k) if k>1 else np.frombuffer(s.b,t,count=n,offset=o)
+    if a.get('normalized'):out=out.astype(np.float32)/np.iinfo(t).max
+    return out
+  def image(s,i):
+    from PIL import Image;import io
+    im=s.j['images'][i];bv=s.j['bufferViews'][im['bufferView']];o=bv.get('byteOffset',0)
+    return Image.open(io.BytesIO(s.b[o:o+bv['byteLength']])).convert('RGBA')
+def nmat(nd):
+  if 'matrix' in nd: return np.array(nd['matrix'],float).reshape(4,4).T
+  t=nd.get('translation',[0,0,0]);x,y,z,w=nd.get('rotation',[0,0,0,1]);sc=nd.get('scale',[1,1,1])
+  R=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
+  M=np.eye(4);M[:3,:3]=R*np.array(sc);M[:3,3]=t;return M
+def walk(g,fn):
+  def w(i,M,path):
+    nd=g.j['nodes'][i];W=M@nmat(nd);p=path+[nd.get('name','')];fn(i,nd,W,p)
+    for c in nd.get('children',[]):w(c,W,p)
+  for r in g.j['scenes'][g.j.get('scene',0)]['nodes']:w(r,np.eye(4),[])
+
+
+===== FILE: src/round30/hubs.py.txt =====
+"""Eight hubs -> the station view's part format (one entry per primitive: name, group, flat colour, emissive, positions, indices).
+Ring rooms get named sectors so the room tags have somewhere to sit."""
+import sys, json, base64, math, numpy as np
+sys.path.insert(0, '/home/claude/tools')
+from glb import GLB, walk
+K = '/home/claude/kits/k_Eight-Hubs/Models/'; O = '/home/claude/build/assets/stations/r30/'
+HUBS = {'meridian': 'Meridian-Hall', 'venus': 'Ishtar-Aerostat', 'tharsis': 'Tharsis-Gate', 'ceres': 'Occator-Exchange',
+        'valhalla': 'Valhalla-Station', 'titan': 'Kraken-Exchange', 'titania': 'Messina-Station', 'triton': 'Triton-Nitrogen-Exchange'}
+ROOMS = ['ring_commerce', 'ring_society', 'ring_canteen', 'ring_medbay']
+def b64(a): return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+meta = {}
+for key, fn in HUBS.items():
+    g = GLB(K + fn + '.glb'); parts = []; rmax = {}
+    def add(name, grp, col, em, P, I):
+        if len(I) == 0: return
+        u, inv = np.unique(I, return_inverse=True)           # keep only the vertices these triangles use
+        parts.append({'n': name, 'g': grp, 'c': [round(float(x), 4) for x in col], 'e': 1 if em else 0,
+                      'P': b64(P[u].astype(np.float32)), 'I': b64(inv.astype(np.uint32))})
+    def visit(i, nd, W, path):
+        if 'mesh' not in nd: return
+        top = path[1] if len(path) > 1 else 'core_static'
+        grp = {'ring_rotating': 'ring', 'ring_counter': 'ring2'}.get(top, 'core')
+        name = path[-2] if len(path) >= 2 else nd.get('name', '')
+        if key == 'venus' and name == 'propulsor_1': name = 'sensor_array'
+        for pr in g.j['meshes'][nd['mesh']]['primitives']:
+            P = g.acc(pr['attributes']['POSITION']).astype(float) @ W[:3, :3].T + W[:3, 3]
+            I = g.acc(pr['indices']).astype(np.int64).reshape(-1, 3)
+            m = g.j['materials'][pr['material']]; col = m.get('pbrMetallicRoughness', {}).get('baseColorFactor', [0.7, 0.7, 0.7, 1])[:3]
+            em = m.get('emissiveFactor') and max(m['emissiveFactor']) > 0.05
+            if grp != 'core': rmax[grp] = max(rmax.get(grp, 0), float(np.hypot(P[:, 0], P[:, 1]).max()))
+            split = (grp != 'core' and name.endswith('_body') is False and name.startswith(('ring_rotating', 'ring_counter'))) or \
+                    (key == 'venus' and name == 'suspended_city')
+            if split:
+                c = P[I].mean(1)
+                if key == 'venus':                            # the city has no ring: rooms by quadrant of the deck
+                    q = (c[:, 0] > 0).astype(int) + 2 * (c[:, 2] > 0).astype(int)
+                    for k in range(4): add(ROOMS[k], 'core', col, em, P, I[q == k].reshape(-1))
+                else:
+                    a = (np.arctan2(c[:, 1], c[:, 0]) + 2 * math.pi) % (2 * math.pi)
+                    if key == 'titania':                      # two wheels: two rooms on each
+                        h = (a > math.pi).astype(int); names = ROOMS[:2] if grp == 'ring' else ROOMS[2:]
+                        for k in range(2): add(names[k], grp, col, em, P, I[h == k].reshape(-1))
+                    else:
+                        q = np.minimum(3, (a / (math.pi / 2)).astype(int))
+                        for k in range(4): add(ROOMS[k], grp, col, em, P, I[q == k].reshape(-1))
+            else:
+                add(name, grp, col, em, P, I.reshape(-1))
+    walk(g, visit)
+    names = sorted(set(p['n'] for p in parts))
+    json.dump({'parts': parts}, open(O + 'hub_%s.json' % key, 'w'), separators=(',', ':'))
+    r = max(rmax.values()) if rmax else 0
+    meta[key] = {'r': round(r * 0.95, 1), 'ring2': 'ring2' in rmax}
+    print(key, len(parts), round(r, 1), [n for n in names if n.startswith('ring_') or n in ('docking_port', 'sensor_array', 'relay_dish', 'guardians_hangar')])
+json.dump(meta, open(O + 'meta.json', 'w'))
+print(meta)
+
+
+===== FILE: src/round30/install30.py.txt =====
+#!/usr/bin/env python3
+"""Round 30 installer: patches the Round 29.1 index.html and inserts the round 30 block.
+usage: python3 install30.py round29/index.html out/index.html r30_world.js r30_bay.js"""
+import sys
+src, out = sys.argv[1], sys.argv[2]
+blocks = sys.argv[3:]
+s = open(src, encoding='utf-8').read()
+def rep(a, b, n=1):
+    global s
+    c = s.count(a)
+    if c != n: raise SystemExit('anchor count %d (want %d): %s' % (c, n, a[:90]))
+    s = s.replace(a, b)
+# the gas giants' new maps put their storms at different longitudes: the Great Red Spot at 168°, Neptune's dark spot at 170°, Uranus's at 161°
+rep("var LON0={jupiter:120,neptune:118,saturn:20,uranus:0,mars:255,earth:20};", "var LON0={jupiter:168,neptune:170,saturn:20,uranus:161,mars:255,earth:20};")
+# the old explorer model is no longer loaded; round 30 loads the new one (and falls back to the old one if that fails)
+rep("}\nmodelsLoad();\n", "}\n")
+# round 29.1's planet maps sat in a script of their own, outside the game's scope, so they never ran (PLANETS is not defined).
+# Move that block inside the main script, ahead of round 30.
+a = s.find('<script>\n/* ---------- round 29.1')
+if a < 0: raise SystemExit('29.1 block not found')
+b = s.find('</script>', a)
+r291 = s[a + len('<script>\n'):b]
+s = s[:a] + s[b + len('</script>'):]
+end = s.find('</script>', s.find("var GEO={};") + 30)
+tail = "\n\n})();\n"
+k = s.rfind(tail, 0, end)
+if k < 0 or k < end - 200: raise SystemExit('main script end not found')
+code = r291 + '\n' + '\n'.join(open(b, encoding='utf-8').read() for b in blocks)
+s = s[:k] + "\n\n" + code + tail + s[k + len(tail):]
+rep('Round 29</title>', 'Round 30.1</title>')
+rep('watch Jupiter, Saturn and other worlds hang in the sky.', 'watch Jupiter, Saturn and other worlds hang in the sky, and fit and repaint suit upgrades in an outfitter\'s fitting bay.')
+open(out, 'w', encoding='utf-8').write(s)
+print('ok', len(s))
+
+
+===== FILE: src/round30/r30_bay.js.txt =====
+/* ================= round 30: the outfitter's fitting bay ================= */
+/* The suit hangs on a gantry under work lights. Buying a suit or helmet upgrade at a station brings you here: the camera
+   glides to the part, an overhead crane lifts the old part away and lowers the new one, the clamps lock, and a stencilled
+   readout gives the new rating. Layers and the hard shell are laid on from the boots up. The Colours tab repaints the suit. */
+R30.css(
+ '#r30bay{position:fixed;inset:0;z-index:60;background:#05080c;color:#e8e2d2;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none}'+
+ '#r30bay canvas{position:absolute;inset:0;width:100%;height:100%;display:block}'+
+ '#r30bay .r3top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#05080cee,#05080c00);pointer-events:none}'+
+ '#r30bay .r3top b{font-size:11px;letter-spacing:.28em;color:#d8b35a;font-weight:700}#r30bay .r3top span{font-size:11px;letter-spacing:.14em;color:#8fa1ad;text-transform:uppercase}'+
+ '#r30bay .r3x{margin-left:auto;pointer-events:auto;background:#0e151cdd;border:1px solid #2a3a46;color:#e8e2d2;border-radius:20px;min-width:44px;height:40px;font-size:15px;padding:0 14px}'+
+ '#r30bay .r3sheet{position:absolute;left:0;right:0;bottom:0;padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#05080c00,#05080cf2 22%);max-height:38%;overflow:auto}'+
+ '#r30bay .r3tabs{display:flex;gap:6px;margin:0 0 8px}#r30bay .r3tabs button{flex:1;height:38px;border-radius:8px;background:#0e151c;border:1px solid #23323d;color:#9fb1bd;font-size:12px;letter-spacing:.16em;text-transform:uppercase}'+
+ '#r30bay .r3tabs button[aria-pressed=true]{color:#05080c;background:#d8b35a;border-color:#d8b35a;font-weight:700}'+
+ '#r30bay .r3row{margin:6px 0 10px}#r30bay .r3row h4{margin:0 0 5px;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#8fa1ad;font-weight:600}'+
+ '#r30bay .r3chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}#r30bay .r3chip{flex:0 0 auto;min-height:38px;padding:6px 12px;border-radius:19px;border:1px solid #2a3a46;background:#0e151c;color:#e8e2d2;font-size:13px}'+
+ '#r30bay .r3chip.on{border-color:#d8b35a;color:#d8b35a;box-shadow:inset 0 0 0 1px #d8b35a}#r30bay .r3chip:disabled{opacity:.38}'+
+ '#r30bay .r3sw{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #2a3a46;padding:0}#r30bay .r3sw.on{border-color:#d8b35a;box-shadow:0 0 0 2px #05080c inset}'+
+ '#r30bay .r3pick{position:relative;flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px dashed #52616b;overflow:hidden}#r30bay .r3pick input{position:absolute;inset:-6px;width:50px;height:50px;opacity:0}'+
+ '#r30bay .r3pick:after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#9fb1bd;font-size:18px;pointer-events:none}'+
+ '#r30bay .r3pal{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto;background:none;border:0;color:#cfd9df;font-size:10.5px;width:66px}'+
+ '#r30bay .r3pal i{display:flex;width:44px;height:26px;border-radius:6px;overflow:hidden;border:2px solid #2a3a46}#r30bay .r3pal.on i{border-color:#d8b35a}#r30bay .r3pal i u{flex:1}'+
+ '#r30bay .r3card{position:absolute;left:50%;bottom:calc(38% + 12px);transform:translateX(-50%);min-width:min(86vw,360px);background:#070a0eee;border:1px solid #d8b35a;border-left:6px solid #d8b35a;padding:10px 14px 11px;font-family:ui-monospace,Menlo,Consolas,monospace;opacity:0;transition:opacity .35s;pointer-events:none}'+
+ '#r30bay .r3card.on{opacity:1}#r30bay .r3card .k{font-size:10.5px;letter-spacing:.24em;color:#d8b35a}#r30bay .r3card .n{font-size:15px;letter-spacing:.08em;margin:4px 0 2px;text-transform:uppercase;color:#f4efe2}'+
+ '#r30bay .r3card .r{font-size:12.5px;color:#5fe0c8;letter-spacing:.06em}#r30bay .r3card .b{font-size:10.5px;color:#8fa1ad;letter-spacing:.16em;margin-top:4px;text-transform:uppercase}'+
+ '#r30bay .r3busy{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.24em;color:#8fa1ad}'+
+ '#r30bay .r3hint{font-size:11px;color:#7d8d97;margin:2px 0 0}.bpBay{margin-left:auto}');
+
+R30.bay={open:false};
+/* ---- tiny matrix kit (column-major 4×4) ---- */
+R30.M4={I:function(){return [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];},
+  mul:function(a,b){var o=new Array(16);for(var c=0;c<4;c++)for(var r=0;r<4;r++){o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];}return o;},
+  T:function(x,y,z){return [1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];},
+  S:function(x,y,z){return [x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];},
+  R:function(ax,t){var l=Math.hypot(ax[0],ax[1],ax[2])||1,x=ax[0]/l,y=ax[1]/l,z=ax[2]/l,c=Math.cos(t),s=Math.sin(t),C=1-c;
+    return [c+x*x*C,y*x*C+z*s,z*x*C-y*s,0, x*y*C-z*s,c+y*y*C,z*y*C+x*s,0, x*z*C+y*s,y*z*C-x*s,c+z*z*C,0, 0,0,0,1];},
+  TRS:function(t,q,s){var x=q[0],y=q[1],z=q[2],w=q[3];return [(1-2*(y*y+z*z))*s[0],2*(x*y+z*w)*s[0],2*(x*z-y*w)*s[0],0, 2*(x*y-z*w)*s[1],(1-2*(x*x+z*z))*s[1],2*(y*z+x*w)*s[1],0, 2*(x*z+y*w)*s[2],2*(y*z-x*w)*s[2],(1-2*(x*x+y*y))*s[2],0, t[0],t[1],t[2],1];},
+  persp:function(fy,a,n,f){var t=1/Math.tan(fy/2);return [t/a,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0];},
+  look:function(e,c,u){var z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],l=Math.hypot(z[0],z[1],z[2]);z=[z[0]/l,z[1]/l,z[2]/l];var x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(x[0],x[1],x[2]);x=[x[0]/l,x[1]/l,x[2]/l];
+    var y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1];},
+  pt:function(m,p){return [m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];}};
+
+/* ---- the bay's own small renderer: its own canvas and WebGL context, so the game's renderer is untouched ---- */
+R30.bayGL=function(cv){var g=cv.getContext('webgl2',{antialias:true,alpha:false})||cv.getContext('webgl',{antialias:true,alpha:false});if(!g)return null;
+  var gl1=!(typeof WebGL2RenderingContext!=='undefined'&&g instanceof WebGL2RenderingContext);if(gl1)g.getExtension('OES_element_index_uint');
+  function sh(t,s){var o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.warn(g.getShaderInfoLog(o));return o;}
+  var VS='attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uVP;uniform mat4 uM;varying vec3 vW;varying vec3 vN;varying vec2 vT;'+
+    'void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*w;}';
+  var FS='precision highp float;varying vec3 vW;varying vec3 vN;varying vec2 vT;uniform vec4 uBase;uniform sampler2D uTex;uniform float uHasTex;uniform float uMet;uniform float uRough;'+
+    'uniform vec3 uEm;uniform vec3 uCam;uniform float uDis;uniform float uDisY;uniform float uFlash;uniform float uFlat;'+
+    'vec3 env(vec3 d){float u=clamp(d.y*0.5+0.5,0.0,1.0);vec3 c=mix(vec3(0.030,0.028,0.026),vec3(0.07,0.085,0.10),smoothstep(0.25,0.8,u));'+
+    ' c+=vec3(1.6,1.5,1.35)*pow(max(0.0,cos(d.x*9.0)),60.0)*smoothstep(0.55,0.9,d.y);c+=vec3(0.55,0.42,0.22)*pow(max(0.0,-d.z),8.0)*smoothstep(0.1,-0.2,abs(d.y-0.15))*0.6;return c;}'+
+    'float hash(vec3 p){return fract(sin(dot(floor(p*70.0),vec3(12.9898,78.233,37.719)))*43758.5453);}'+
+    'void main(){if(uDis<1.5){float edge=uDisY+(hash(vW)-0.5)*0.05;if(vW.y>edge)discard;}'+
+    ' vec4 tx=uHasTex>0.5?texture2D(uTex,vT):vec4(1.0);vec3 base=uBase.rgb*pow(tx.rgb,vec3(2.2));'+
+    ' vec3 n=normalize(vN);vec3 v=normalize(uCam-vW);if(dot(n,v)<0.0)n=-n;float r=clamp(uRough,0.06,1.0),a=r*r,sp=2.0/(a*a)-2.0;'+
+    ' vec3 F0=mix(vec3(0.04),base,uMet),dif=base*(1.0-uMet),col=vec3(0.0);'+
+    ' vec3 L[3];vec3 C[3];L[0]=normalize(vec3(-0.55,0.85,-0.75));C[0]=vec3(2.9,2.6,2.2);L[1]=normalize(vec3(0.8,0.35,-0.4));C[1]=vec3(0.45,0.55,0.75);L[2]=normalize(vec3(0.1,0.5,1.0));C[2]=vec3(1.4,1.5,1.7);'+
+    ' for(int i=0;i<3;i++){float nl=max(dot(n,L[i]),0.0);vec3 h=normalize(L[i]+v);float nh=max(dot(n,h),0.0);vec3 F=F0+(1.0-F0)*pow(1.0-max(dot(h,v),0.0),5.0);'+
+    '  col+=C[i]*nl*(dif*(1.0-F)+F*(sp+8.0)/25.13*pow(nh,sp));}'+
+    ' float hemi=0.5+0.5*n.y;col+=dif*mix(vec3(0.05,0.045,0.04),vec3(0.10,0.12,0.15),hemi);'+
+    ' vec3 Fv=F0+(1.0-F0)*pow(1.0-max(dot(n,v),0.0),5.0);col+=env(reflect(-v,n))*Fv*(1.0-r*0.85);'+
+    ' col+=uEm;if(uDis<1.5){float e=smoothstep(0.035,0.0,abs(vW.y-uDisY));col+=vec3(3.0,1.7,0.5)*e;}col+=vec3(1.6,1.2,0.6)*uFlash;'+
+    ' col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);gl_FragColor=vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),uBase.a);}';
+  if(gl1){var e=g.getExtension('OES_standard_derivatives');if(e)FS='#extension GL_OES_standard_derivatives : enable\n'+FS;else FS=FS.replace('','');}
+  var p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,VS));g.attachShader(p,sh(g.FRAGMENT_SHADER,FS));['aP','aN','aT'].forEach(function(n,i){g.bindAttribLocation(p,i,n);});g.linkProgram(p);
+  var U={};['uVP','uM','uBase','uTex','uHasTex','uMet','uRough','uEm','uCam','uDis','uDisY','uFlash','uFlat'].forEach(function(n){U[n]=g.getUniformLocation(p,n);});
+  var white=g.createTexture();g.bindTexture(g.TEXTURE_2D,white);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+  return {g:g,p:p,U:U,white:white};};
+
+/* ---- glTF binary with textures, for the bay ---- */
+R30.bayParse=function(G,buf){var g=G.g,dv=new DataView(buf),jl=dv.getUint32(12,true),js=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bo=20+jl+8;
+  function acc(i){var a=js.accessors[i],bv=js.bufferViews[a.bufferView],o=bo+(bv.byteOffset||0)+(a.byteOffset||0),k={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],n=k*a.count;
+    var T=a.componentType===5126?Float32Array:a.componentType===5125?Uint32Array:a.componentType===5123?Uint16Array:Uint8Array;return new T(buf.slice(o,o+n*T.BYTES_PER_ELEMENT));}
+  var tex={};function texOf(ti){if(tex[ti])return tex[ti];var im=js.images[js.textures[ti].source],bv=js.bufferViews[im.bufferView],o=bo+(bv.byteOffset||0);
+    var t=g.createTexture(),blob=new Blob([new Uint8Array(buf,o,bv.byteLength)],{type:im.mimeType||'image/png'}),img=new Image();tex[ti]=t;
+    img.onload=function(){g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,img);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);URL.revokeObjectURL(img.src);R30.bay.dirty=true;};
+    g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));img.src=URL.createObjectURL(blob);return t;}
+  var mats=(js.materials||[]).map(function(m){var pb=m.pbrMetallicRoughness||{},es=(m.extensions&&m.extensions.KHR_materials_emissive_strength||{}).emissiveStrength||1,ch=(m.extras&&m.extras.colorChannel)||'';
+    var chi={primary:1,secondary:2,tertiary:3}[ch]||({'Ochre pressure fabric':1,'Rescue enamel':1,'Ivory ceramic':2,'Brass':3,'Shield_panel':4}[m.name]||0);
+    return {name:m.name,base:(pb.baseColorFactor||[1,1,1,1]).slice(),met:pb.metallicFactor==null?1:pb.metallicFactor,rough:pb.roughnessFactor==null?1:pb.roughnessFactor,
+      em:(m.emissiveFactor||[0,0,0]).map(function(x){return x*Math.min(es,4);}),tex:pb.baseColorTexture?texOf(pb.baseColorTexture.index):null,ch:chi,blend:m.alphaMode==='BLEND'};});
+  var meshes=js.meshes.map(function(me){return me.primitives.map(function(pr){if((pr.mode==null?4:pr.mode)!==4)return null;
+    var P=acc(pr.attributes.POSITION),N=pr.attributes.NORMAL!=null?acc(pr.attributes.NORMAL):null,T=pr.attributes.TEXCOORD_0!=null?acc(pr.attributes.TEXCOORD_0):null,I=pr.indices!=null?acc(pr.indices):null;
+    function vb(a){var b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);return b;}
+    if(!N){N=new Float32Array(P.length);var J=I||{length:P.length/3},ix=function(k){return I?I[k]:k;};for(var q=0;q+2<J.length;q+=3){var a0=ix(q)*3,b0=ix(q+1)*3,c0=ix(q+2)*3,
+      ux=P[b0]-P[a0],uy=P[b0+1]-P[a0+1],uz=P[b0+2]-P[a0+2],wx=P[c0]-P[a0],wy=P[c0+1]-P[a0+1],wz=P[c0+2]-P[a0+2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+      [a0,b0,c0].forEach(function(z){N[z]+=nx;N[z+1]+=ny;N[z+2]+=nz;});}}
+    var o={p:vb(P),n:N?vb(N):null,t:T?vb(T):null,cnt:I?I.length:P.length/3,mat:mats[pr.material]||{base:[0.7,0.7,0.7,1],met:0,rough:0.6,em:[0,0,0],ch:0},flat:false};
+    if(I){if(I instanceof Uint8Array)I=new Uint16Array(I);o.ib=g.createBuffer();g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,o.ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,I,g.STATIC_DRAW);o.it=I instanceof Uint32Array?g.UNSIGNED_INT:g.UNSIGNED_SHORT;}
+    var mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(var i=0;i<P.length;i+=3)for(var k=0;k<3;k++){if(P[i+k]<mn[k])mn[k]=P[i+k];if(P[i+k]>mx[k])mx[k]=P[i+k];}o.mn=mn;o.mx=mx;
+    return o;}).filter(Boolean);});
+  var nodes=js.nodes.map(function(nd){return {name:nd.name||'',mesh:nd.mesh,ch:nd.children||[],L:nd.matrix?nd.matrix.slice():R30.M4.TRS(nd.translation||[0,0,0],nd.rotation||[0,0,0,1],nd.scale||[1,1,1])};});
+  var byName={};nodes.forEach(function(n,i){byName[n.name]=i;});
+  return {nodes:nodes,roots:js.scenes[js.scene||0].nodes,meshes:meshes,byName:byName};};
+
+/* ---- the set: deck, gantry rack, wall, ceiling rail and two cranes, built from boxes and cylinders ---- */
+R30.baySet=function(G){var g=G.g,M=[];
+  function mesh(build,mat){var P=[],N=[],T=[],I=[];build(function(p,n,t){P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);T.push(t?t[0]:0,t?t[1]:0);return P.length/3-1;},I);
+    function vb(a){var b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);return b;}
+    var ib=g.createBuffer();g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),g.STATIC_DRAW);
+    return {p:vb(P),n:vb(N),t:vb(T),ib:ib,it:g.UNSIGNED_SHORT,cnt:I.length,mat:mat};}
+  function box(cx,cy,cz,hx,hy,hz,uvs){return function(v,I){[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(function(n){var u=n[0]?[0,1,0]:[1,0,0],w=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]],b=[];
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(s){var p=[cx+(n[0]+u[0]*s[0]+w[0]*s[1])*hx,cy+(n[1]+u[1]*s[0]+w[1]*s[1])*hy,cz+(n[2]+u[2]*s[0]+w[2]*s[1])*hz];b.push(v(p,n,uvs?[(s[0]+1)/2,(1-s[1])/2]:null));});
+      I.push(b[0],b[1],b[2],b[0],b[2],b[3]);});};}
+  function cyl(x,y0,y1,z,r,seg,ax){return function(v,I){var b=[];for(var i=0;i<=seg;i++){var a=i/seg*6.2832,c=Math.cos(a),s=Math.sin(a);
+      var p0,p1,n;if(ax==='x'){p0=[y0,x+c*r,z+s*r];p1=[y1,x+c*r,z+s*r];n=[0,c,s];}else if(ax==='z'){p0=[x+c*r,z+s*r,y0];p1=[x+c*r,z+s*r,y1];n=[c,s,0];}else{p0=[x+c*r,y0,z+s*r];p1=[x+c*r,y1,z+s*r];n=[c,0,s];}
+      b.push(v(p0,n),v(p1,n));}for(i=0;i<seg;i++){var k=i*2;I.push(b[k],b[k+2],b[k+1],b[k+1],b[k+2],b[k+3]);}};}
+  function quadZ(cx,cy,cz,hw,hh){return function(v,I){var n=[0,0,-1],a=v([cx+hw,cy-hh,cz],n,[0,1]),b=v([cx-hw,cy-hh,cz],n,[1,1]),c=v([cx-hw,cy+hh,cz],n,[1,0]),d=v([cx+hw,cy+hh,cz],n,[0,0]);I.push(a,b,c,a,c,d);};}
+  function many(list){return function(v,I){list.forEach(function(f){f(v,I);});};}
+  function tex(w,h,draw){var c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);var t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t;}
+  var deckT=tex(1024,1024,function(x,W,H){x.fillStyle='#3a3d40';x.fillRect(0,0,W,H);
+    for(var i=0;i<4000;i++){x.fillStyle='rgba('+(Math.random()<0.5?0:255)+','+(Math.random()<0.5?0:255)+',255,'+(Math.random()*0.025)+')';x.fillRect(Math.random()*W,Math.random()*H,2+Math.random()*30,1+Math.random()*3);}
+    x.strokeStyle='#26292c';x.lineWidth=3;for(i=0;i<=8;i++){x.beginPath();x.moveTo(i*W/8,0);x.lineTo(i*W/8,H);x.stroke();x.beginPath();x.moveTo(0,i*H/8);x.lineTo(W,i*H/8);x.stroke();}
+    var cx=W/2,cy=H/2,r=W*0.17;x.strokeStyle='#d8b35a';x.lineWidth=6;x.beginPath();x.arc(cx,cy,r,0,6.2832);x.stroke();x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*0.86,0,6.2832);x.stroke();
+    x.save();x.beginPath();x.arc(cx,cy,r*1.55,0,6.2832);x.arc(cx,cy,r*1.33,0,6.2832,true);x.clip();for(i=-40;i<40;i++){x.fillStyle=i%2?'#1a1a1a':'#d6a31e';x.beginPath();x.moveTo(cx+i*24,cy-r*2);x.lineTo(cx+i*24+24,cy-r*2);x.lineTo(cx+i*24+24-r*4,cy+r*2);x.lineTo(cx+i*24-r*4,cy+r*2);x.fill();}x.restore();
+    x.fillStyle='#d8b35a';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText('FITTING BAY 2',cx,cy+r*1.9);
+    var gr=x.createRadialGradient(cx,cy,0,cx,cy,r*0.9);gr.addColorStop(0,'rgba(0,0,0,0.75)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,W,H);});
+  var wallT=tex(1024,512,function(x,W,H){x.fillStyle='#14191e';x.fillRect(0,0,W,H);x.strokeStyle='#0b0f13';x.lineWidth=4;for(var i=0;i<=8;i++){x.beginPath();x.moveTo(i*W/8,0);x.lineTo(i*W/8,H);x.stroke();}
+    x.strokeRect(10,H*0.62,W-20,4);var cx=W/2,cy=H*0.40,r=H*0.09;x.strokeStyle='#a8873e';x.lineWidth=5;x.beginPath();x.arc(cx,cy,r,0,6.2832);x.stroke();x.beginPath();x.ellipse(cx,cy,r*1.35,r*0.42,-0.35,0,6.2832);x.stroke();
+    x.fillStyle='#c9a24a';x.beginPath();for(i=0;i<8;i++){var a=i*Math.PI/4-Math.PI/2,rr=i%2?r*0.28:r*0.9;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr);}x.fill();
+    x.font='600 22px Georgia,serif';x.textAlign='center';x.fillText('M E R I D I A N   S O C I E T Y',cx,H*0.62-22);x.font='15px Georgia,serif';x.fillStyle='#6f5f38';x.fillText('O U T F I T T E R S  ·  F I E L D   K I T   F I T T I N G',cx,H*0.62+42);
+    x.fillStyle='#ffb64a';for(i=0;i<5;i++)x.fillRect(80+i*200,H-60,120,10);});
+  var steel={base:[0.30,0.32,0.34,1],met:0.85,rough:0.38,em:[0,0,0]},dark={base:[0.06,0.065,0.07,1],met:0.4,rough:0.55,em:[0,0,0]},paint={base:[0.30,0.31,0.32,1],met:0.5,rough:0.4,em:[0,0,0]},
+    amber={base:[1,0.7,0.3,1],met:0,rough:0.5,em:[2.6,1.5,0.5]},lamp={base:[1,1,1,1],met:0,rough:0.4,em:[4.5,4.2,3.6]},yellow={base:[0.75,0.52,0.08,1],met:0.2,rough:0.45,em:[0,0,0]};
+  M.push(mesh(box(0,-0.06,0.6,4.2,0.05,3.8,true),{base:[1,1,1,1],met:0.3,rough:0.6,em:[0,0,0],tex:deckT}));
+  M.push(mesh(quadZ(0,1.9,4.2,4.2,2.1),{base:[1,1,1,1],met:0.2,rough:0.7,em:[0,0,0],tex:wallT}));
+  // the rack: two posts behind the suit, a yoke over the shoulders, clamps at the waist
+  M.push(mesh(many([box(-0.62,1.15,0.42,0.06,1.2,0.06),box(0.62,1.15,0.42,0.06,1.2,0.06),box(0,2.34,0.42,0.68,0.06,0.07),box(0,0.03,0.42,0.75,0.04,0.2),
+    box(-0.42,1.62,0.22,0.035,0.035,0.22),box(0.42,1.62,0.22,0.035,0.035,0.22),box(-0.62,0.98,0.30,0.05,0.05,0.12),box(0.62,0.98,0.30,0.05,0.05,0.12)]),paint));
+  M.push(mesh(many([box(-0.62,2.0,0.36,0.065,0.02,0.02),box(0.62,2.0,0.36,0.065,0.02,0.02),box(-0.62,0.5,0.36,0.065,0.02,0.02),box(0.62,0.5,0.36,0.065,0.02,0.02)]),amber));
+  M.push(mesh(many([cyl(-0.42,0,0,1.48,0.045,10,'y'),cyl(0.42,0,0,1.48,0.045,10,'y')].map(function(){return box(0,0,0,0,0,0);}).concat([box(-0.36,1.56,0.0,0.05,0.05,0.04),box(0.36,1.56,0.0,0.05,0.05,0.04)])),dark));
+  // the ceiling: two rails, light panels
+  M.push(mesh(many([box(0,3.25,-0.1,2.8,0.05,0.06),box(0,3.25,0.35,2.8,0.05,0.06),box(-2.8,3.4,0.12,0.08,0.2,0.4),box(2.8,3.4,0.12,0.08,0.2,0.4)]),steel));
+  M.push(mesh(many([box(-1.2,3.55,-1.2,0.7,0.02,0.18),box(1.2,3.55,-1.2,0.7,0.02,0.18),box(-1.2,3.55,1.3,0.7,0.02,0.18),box(1.2,3.55,1.3,0.7,0.02,0.18)]),lamp));
+  // side clutter: tool chests and a parts rack
+  M.push(mesh(many([box(-3.4,0.45,1.9,0.45,0.45,0.35),box(3.4,0.35,1.6,0.5,0.35,0.35),box(3.5,1.25,3.3,0.6,1.25,0.25)]),{base:[0.55,0.08,0.03,1],met:0.3,rough:0.4,em:[0,0,0]}));
+  M.push(mesh(many([box(-3.4,0.62,1.54,0.4,0.015,0.01),box(-3.4,0.32,1.54,0.4,0.015,0.01),box(3.4,0.5,1.24,0.45,0.015,0.01),box(3.5,0.62,3.04,0.55,0.02,0.08),box(3.5,1.25,3.04,0.55,0.02,0.08),box(3.5,1.9,3.04,0.55,0.02,0.08)]),steel));
+  M.push(mesh(many([box(-0.9,0.004,-0.9,0.9,0.004,0.03),box(0.9,0.004,-0.9,0.9,0.004,0.03)]),yellow));
+  // crane pieces, drawn each frame with their own transforms
+  var C={car:mesh(many([box(0,0,0,0.18,0.09,0.28),box(0,-0.12,0,0.1,0.05,0.1)]),{base:[0.75,0.55,0.12,1],met:0.3,rough:0.4,em:[0,0,0]}),
+    mast:mesh(cyl(0,0,-1,0,0.032,12,'y'),steel),
+    grip:mesh(many([box(0,-0.03,0,0.11,0.035,0.07),box(-0.09,-0.10,0,0.015,0.06,0.04),box(0.09,-0.10,0,0.015,0.06,0.04),box(0,-0.065,-0.07,0.03,0.01,0.004)]),dark),
+    lite:mesh(box(0,-0.065,-0.072,0.028,0.008,0.002),amber)};
+  return {M:M,C:C};};
+
+/* ---- loading, mounting and drawing ---- */
+R30.bayLoad=function(name){var B=R30.bay;if(!B.mod)B.mod={};if(B.mod[name]!==undefined)return B.mod[name]&&B.mod[name].then?null:B.mod[name];
+  B.mod[name]=AFetch('models/r30/bay/'+name+'.glb').then(function(buf){B.mod[name]=R30.bayParse(B.G,buf);B.dirty=true;}).catch(function(e){console.warn('bay',name,e);B.mod[name]=null;});return null;};
+R30.bayModel=function(n){var m=R30.bay.mod&&R30.bay.mod[n];return m&&!m.then?m:null;};
+R30.bayPal=function(mat,L){var c=mat.base;if(mat.ch===4&&L.panel)return [L.panel[0],L.panel[1],L.panel[2],1];
+  if(!L.pal||mat.ch<1||mat.ch>3)return c;var P=R30.hexLin(L.pal[['','p','s','t'][mat.ch]]),k=R30.lum(c)/Math.max(1e-4,R30.lum(R30.DEF[mat.ch]));return [P[0]*k,P[1]*k,P[2]*k,1];};
+R30.bayDraw=function(prim,M,L,o){var G=R30.bay.G,g=G.g,U=G.U,mt=prim.mat;o=o||{};
+  g.uniformMatrix4fv(U.uM,false,new Float32Array(M));var c=L?R30.bayPal(mt,L):mt.base;g.uniform4f(U.uBase,c[0],c[1],c[2],1);
+  g.uniform1f(U.uMet,mt.met);g.uniform1f(U.uRough,mt.rough);g.uniform3f(U.uEm,mt.em[0],mt.em[1],mt.em[2]);g.uniform1f(U.uDis,o.dis==null?2:o.dis<1?0:2);g.uniform1f(U.uDisY,o.disY||0);
+  g.uniform1f(U.uFlash,o.flash||0);g.uniform1f(U.uFlat,prim.flat?1:0);
+  g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,mt.tex||G.white);g.uniform1f(U.uHasTex,mt.tex?1:0);
+  g.bindBuffer(g.ARRAY_BUFFER,prim.p);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.FLOAT,false,0,0);
+  if(prim.n){g.bindBuffer(g.ARRAY_BUFFER,prim.n);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,3,g.FLOAT,false,0,0);}else{g.disableVertexAttribArray(1);g.vertexAttrib3f(1,0,1,0);}
+  if(prim.t){g.bindBuffer(g.ARRAY_BUFFER,prim.t);g.enableVertexAttribArray(2);g.vertexAttribPointer(2,2,g.FLOAT,false,0,0);}else{g.disableVertexAttribArray(2);g.vertexAttrib2f(2,0,0);}
+  if(prim.ib){g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,prim.ib);g.drawElements(g.TRIANGLES,prim.cnt,prim.it,0);}else g.drawArrays(g.TRIANGLES,0,prim.cnt);};
+// walk a model: hide named mesh nodes, add per-node extra transforms, call back at each named socket so parts can be mounted there
+R30.bayWalk=function(m,M0,opt,L){var W={};function w(i,P){var nd=m.nodes[i],M=R30.M4.mul(P,nd.L);if(opt.extra&&opt.extra[nd.name])M=R30.M4.mul(M,opt.extra[nd.name]);W[nd.name]=M;
+    if(nd.mesh!=null&&!(opt.hide&&opt.hide[nd.name]))m.meshes[nd.mesh].forEach(function(pr){R30.bayDraw(pr,M,L,opt.draw);});
+    nd.ch.forEach(function(c){w(c,M);});}
+  m.roots.forEach(function(r){w(r,M0);});return W;};
+
+/* what the bay shows: the look, plus the animation's offsets for the part being swapped */
+R30.bayScene=function(t){var B=R30.bay,L=B.L,A=B.anim,hard=L.Suit==='HardShell',suit=R30.bayModel(hard?'HardShell':'Explorer'),I=R30.M4.I();if(!suit){R30.bayLoad(hard?'HardShell':'Explorer');return;}
+  var hide={},extra={};if(L.Helmet)hide.Helmet_body=1;if(L.PLSS)hide.PLSS_body=1;
+  var off=function(sock){return A&&A.sock===sock&&A.off?A.off:null;};
+  ['Helmet','PLSS'].forEach(function(s){var o=off(s);if(o)extra[s]=R30.M4.T(o[0],o[1],o[2]);});
+  var suitDraw=A&&A.sock==='Suit'&&A.phase==='in'?{dis:0,disY:A.disY}:null;
+  var W=R30.bayWalk(suit,I,{hide:hide,extra:extra,draw:suitDraw},L);
+  function part(name,at,ex,draw){var m=R30.bayModel(name);if(!m){R30.bayLoad(name);return null;}return R30.bayWalk(m,at,{extra:ex,draw:draw},L);}
+  if(L.Helmet)part(L.Helmet,W.Helmet);
+  var pW=null,rad=B.rad==null?0:B.rad;if(L.PLSS)pW=part(L.PLSS,W.PLSS,L.PLSS==='PLSS_Cooling'?{Radiator_L:R30.M4.R([0,1,0],-Math.PI*rad),Radiator_R:R30.M4.R([0,1,0],Math.PI*rad)}:null);
+  if(L.Battery){var bo=off('Battery'),bm=bo?R30.M4.mul(R30.M4.T(bo[0],bo[1],bo[2]),W.PLSS):W.PLSS;part(L.Battery,bo?R30.M4.mul(R30.M4.T(bo[0],bo[1],bo[2]),W.PLSS):W.PLSS);}
+  if(!hard){var lay=A&&A.sock==='Torso'&&A.phase==='in'?{dis:0,disY:A.disY}:null;if(L.Torso)part(L.Torso,I,null,lay);
+    if(L.Guards){var gd=A&&A.sock==='Guards'&&A.phase==='in'?{dis:0,disY:A.disY}:null;['Knee_L','Knee_R','Elbow_L','Elbow_R'].forEach(function(s){part('Guard_'+s,W[s],null,gd);});}}
+  B.W=W;};
+R30.baySetDraw=function(){var B=R30.bay,S=B.set,I=R30.M4.I();S.M.forEach(function(pr){R30.bayDraw(pr,I,null);});
+  // two cranes: A carries the old part away to the right, B brings the new one from the left
+  var A=B.anim,cr=B.cr||(B.cr={a:{x:1.6,z:-0.1,y:3.1},b:{x:-1.6,z:-0.1,y:3.1}});
+  ['a','b'].forEach(function(k){var c=cr[k],tgt=A&&A.cr&&A.cr[k];if(tgt){c.x+=(tgt.x-c.x)*0.18;c.z+=(tgt.z-c.z)*0.18;c.y+=(tgt.y-c.y)*0.25;}else{c.x+=((k==='a'?1.6:-1.6)-c.x)*0.05;c.y+=(3.1-c.y)*0.08;}
+    var top=3.17,len=Math.max(0.05,top-c.y-0.03);R30.bayDraw(S.C.car,R30.M4.T(c.x,top+0.06,c.z),null);
+    R30.bayDraw(S.C.mast,R30.M4.mul(R30.M4.T(c.x,top,c.z),R30.M4.S(1,len,1)),null);R30.bayDraw(S.C.grip,R30.M4.T(c.x,c.y+0.05,c.z),null);
+    R30.bayDraw(S.C.lite,R30.M4.T(c.x,c.y+0.05,c.z),null,{flash:tgt&&tgt.lit?0.5:0});});};
+
+/* ---- the camera: drag to turn, pinch or wheel to zoom; glides between part close-ups ---- */
+R30.FOCUS={all:{t:[0,1.0,0.05],y:0.55,p:0.12,d:3.4},Helmet:{t:[0,1.86,0],y:0.45,p:0.1,d:1.7},PLSS:{t:[0,1.5,0.25],y:2.6,p:0.2,d:2.1},Battery:{t:[0,1.6,0.25],y:2.3,p:0.32,d:2.0},
+  Torso:{t:[0,1.2,0],y:0.35,p:0.10,d:1.9},Guards:{t:[0,0.8,0],y:0.5,p:0.08,d:1.9},Suit:{t:[0,1.0,0.05],y:0.5,p:0.1,d:3.2},hands:{t:[0,0.95,0],y:0.8,p:0.1,d:1.5},feet:{t:[0,0.25,0],y:0.6,p:0.25,d:1.4}};
+R30.bayCam=function(dt){var B=R30.bay,c=B.cam,f=B.focus;var k=Math.min(1,dt*2.4);
+  if(f&&!B.drag){c.t=c.t.map(function(v,i){return v+(f.t[i]-v)*k;});var dy=f.y-c.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.y+=dy*k;c.p+=(f.p-c.p)*k;c.d+=(f.d-c.d)*k;}
+  var asp=B.cv.width/B.cv.height,d=c.d*(asp<1?Math.pow(1/asp,0.62):1),cp=Math.cos(c.p);
+  var e=[c.t[0]+Math.sin(c.y)*cp*d,c.t[1]+Math.sin(c.p)*d,c.t[2]-Math.cos(c.y)*cp*d];if(e[1]<0.12)e[1]=0.12;
+  var P=R30.M4.persp(asp<1?0.78:0.66,asp,0.05,40);P[9]=asp<1?-0.42:-0.18;return {e:e,V:R30.M4.look(e,c.t,[0,1,0]),P:P};};
+
+R30.bayFrame=function(now){var B=R30.bay;if(!B.open)return;B.raf=requestAnimationFrame(R30.bayFrame);var dt=Math.min(0.05,(now-(B.last||now))/1000);B.last=now;
+  var cv=B.cv,dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  if(B.anim)R30.bayAnim(dt);if(B.radT!=null){B.rad=Math.min(1,(B.rad||0)+dt*0.7);}
+  var G=B.G,g=G.g,cam=R30.bayCam(dt);g.viewport(0,0,w,h);g.clearColor(0.02,0.026,0.034,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.enable(g.DEPTH_TEST);g.disable(g.CULL_FACE);
+  g.useProgram(G.p);g.uniformMatrix4fv(G.U.uVP,false,new Float32Array(R30.M4.mul(cam.P,cam.V)));g.uniform3f(G.U.uCam,cam.e[0],cam.e[1],cam.e[2]);g.uniform1i(G.U.uTex,0);
+  R30.baySetDraw();R30.bayScene(now/1000);
+  var busy=!R30.bayModel(B.L.Suit==='HardShell'?'HardShell':'Explorer');B.busy.hidden=!busy;};
+
+/* ---- the fitting: glide in, crane the old part out, crane the new one in, lock, readout ---- */
+R30.bayFit=function(sock,newId,item){var B=R30.bay,L=B.L,old=L[sock]||'',crane=sock==='Helmet'||sock==='PLSS'||sock==='Battery';
+  if(newId)R30.bayLoad(newId==='Guards'?'Guard_Knee_L':newId);if(newId==='Guards')['Knee_R','Elbow_L','Elbow_R'].forEach(function(s){R30.bayLoad('Guard_'+s);});
+  if(sock==='Suit')R30.bayLoad(newId?'HardShell':'Explorer');
+  B.focus=R30.FOCUS[sock]||R30.FOCUS.all;B.cardOff();
+  var top={Helmet:[0,1.98,0],PLSS:[0,1.72,0.24],Battery:[0.2,1.74,0.22]}[sock]||[0,1.9,0];
+  B.anim={sock:sock,old:old,nu:newId,item:item,t:0,crane:crane,top:top,phase:'go',cr:null,off:null,swapped:false};
+  if(sock==='PLSS'&&newId==='PLSS_Cooling'){B.rad=0;B.radT=null;}};
+R30.bayAnim=function(dt){var B=R30.bay,A=B.anim,t=(A.t+=dt),L=B.L;
+  function ease(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+  function sw(){if(!A.swapped){A.swapped=true;L[A.sock]=A.nu;if(B.body)R30.bayUI(B.body);}}
+  var loaded=!A.nu||R30.bayModel(A.nu==='Guards'?'Guard_Knee_L':A.sock==='Suit'?(A.nu?'HardShell':'Explorer'):A.nu);
+  if(A.crane){var T=A.top,hasOld=!!A.old||A.sock!=='Battery',t0=1.1;
+    if(t<t0){A.cr={a:hasOld?{x:T[0],z:T[2],y:T[1]+0.6}:null,b:null};return;}
+    var u=t-t0;
+    if(hasOld&&u<2.2){                                        // A: down, grip, up and away
+      var d=ease(u/0.6),up=ease((u-0.8)/0.6),aw=ease((u-1.4)/0.8);A.cr={a:{x:T[0]+aw*1.5,z:T[2],y:T[1]+0.6*(1-d)+0.55*up,lit:u>0.6&&u<0.8},b:null};
+      if(u>0.6&&u<0.8)A.flash=1;A.off=[aw*1.5,0.55*up,0];if(u>=2.1){A.off=null;}return;}
+    if(!loaded){A.t-=dt;A.off=[0,0.55,0];A.phase='wait';return;}
+    var v=u-(hasOld?2.2:0);sw();
+    if(v<2.0){var inn=ease(v/0.9),dn=ease((v-1.0)/0.7);A.cr={a:null,b:{x:T[0]-1.5*(1-inn),z:T[2],y:T[1]+0.55*(1-dn)+0.02,lit:v>1.7}};A.off=[-1.5*(1-inn),0.55*(1-dn),0];
+      if(v>1.7&&!A.locked){A.locked=true;R30.bayHiss();}return;}
+    A.off=null;A.cr=null;if(!A.carded){A.carded=true;B.card(A.item);if(A.sock==='PLSS'&&A.nu==='PLSS_Cooling')B.radT=0;}
+    if(v>4.8){B.anim=null;B.focus=R30.FOCUS.all;}return;}
+  // layers and the hard shell: laid on from the boots up, under a band of amber light
+  if(t<1.0)return;if(!loaded){A.t-=dt;return;}sw();A.phase='in';var p=(t-1.0)/2.4;A.disY=-0.05+p*2.15;
+  if(p>=1){A.phase='done';if(!A.carded){A.carded=true;B.card(A.item);R30.bayHiss();}if(p>2.2){B.anim=null;B.focus=R30.FOCUS.all;}}};
+R30.bayHiss=function(){try{if(typeof sfx==='function')sfx('scan');}catch(e){}if(navigator.vibrate)try{navigator.vibrate(18);}catch(e){}};
+
+/* ---- the screen ---- */
+R30.bayOpen=function(fit){var B=R30.bay;if(B.open)return;var O=R30.el('div',null,null,document.body);O.id='r30bay';
+  var cv=R30.el('canvas',null,null,O);B.cv=cv;if(!B.G||B.G.lost){B.G=R30.bayGL(cv);B.set=null;B.mod={};}else{cv.remove();cv=B.cv=B.G.g.canvas;O.appendChild(cv);}
+  if(!B.G){O.remove();toast('The fitting bay needs WebGL.');return;}
+  if(!B.set)B.set=R30.baySet(B.G);
+  var top=R30.el('div','r3top',null,O);R30.el('b',null,'FITTING BAY',top);R30.el('span',null,(STN[STS.key]&&STN[STS.key].name)||'',top);
+  var x=R30.el('button','r3x','Done',top);x.addEventListener('click',R30.bayClose);
+  B.busy=R30.el('div','r3busy','LOADING THE SUIT…',O);
+  var card=R30.el('div','r3card',null,O);B.card=function(it){if(!it){return;}card.innerHTML='';R30.el('div','k','FITTED · '+(STN[STS.key]?STN[STS.key].name.toUpperCase():'OUTFITTERS'),card);
+    R30.el('div','n',it.name,card);R30.el('div','r',it.rate||'',card);var br=save.brand&&save.brand[it.k];R30.el('div','b',(br&&BRANDS[br]?BRANDS[br].name:'Omniprovision')+' · '+(it.cat==='helm'?'Helmet':'Suit'),card);
+    card.classList.add('on');clearTimeout(B.cardT);B.cardT=setTimeout(function(){card.classList.remove('on');},5200);};
+  B.cardOff=function(){card.classList.remove('on');};
+  var sheet=R30.el('div','r3sheet',null,O),tabs=R30.el('div','r3tabs',null,sheet),body=R30.el('div',null,null,sheet);B.body=body;
+  var tP=R30.el('button',null,'Parts',tabs),tC=R30.el('button',null,'Colours',tabs);
+  function tab(k){B.tab=k;tP.setAttribute('aria-pressed',k==='p');tC.setAttribute('aria-pressed',k==='c');R30.bayUI(body);}
+  tP.addEventListener('click',function(){tab('p');});tC.addEventListener('click',function(){tab('c');});
+  B.L=R30.look();B.anim=null;B.rad=B.L.PLSS==='PLSS_Cooling'?1:0;B.radT=null;B.cam={t:[0,1.0,0.05],y:0.9,p:0.1,d:4.2};B.focus=R30.FOCUS.all;B.open=true;B.O=O;
+  R30.bayLoad(B.L.Suit==='HardShell'?'HardShell':'Explorer');['Helmet','PLSS','Battery','Torso'].forEach(function(s){if(B.L[s])R30.bayLoad(B.L[s]);});
+  if(B.L.Guards)['Knee_L','Knee_R','Elbow_L','Elbow_R'].forEach(function(s){R30.bayLoad('Guard_'+s);});
+  R30.bayInput(cv);tab('p');
+  if(fit)setTimeout(function(){R30.bayFitItem(fit);},350);
+  B.last=0;B.raf=requestAnimationFrame(R30.bayFrame);};
+R30.bayClose=function(){var B=R30.bay;if(!B.open)return;B.open=false;cancelAnimationFrame(B.raf);clearTimeout(B.cardT);var cv=B.cv;if(cv&&cv.parentNode)cv.parentNode.removeChild(cv);B.O.remove();B.anim=null;R30.refresh();};
+R30.bayInput=function(cv){var B=R30.bay,pts={},d0=0;
+  function upd(){var k=Object.keys(pts);if(k.length===2){var a=pts[k[0]],b=pts[k[1]],d=Math.hypot(a.x-b.x,a.y-b.y);if(d0)B.cam.d=Math.max(0.6,Math.min(6,B.cam.d*d0/d));d0=d;}}
+  cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);pts[e.pointerId]={x:e.clientX,y:e.clientY};B.drag=true;B.focus=null;d0=0;});
+  cv.addEventListener('pointermove',function(e){var p=pts[e.pointerId];if(!p)return;if(Object.keys(pts).length===1){B.cam.y-=(e.clientX-p.x)*0.008;B.cam.p=Math.max(-0.2,Math.min(1.1,B.cam.p+(e.clientY-p.y)*0.006));}p.x=e.clientX;p.y=e.clientY;upd();});
+  function up(e){delete pts[e.pointerId];d0=0;if(!Object.keys(pts).length)B.drag=false;}
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',function(e){e.preventDefault();B.focus=null;B.cam.d=Math.max(0.6,Math.min(6,B.cam.d*Math.exp(e.deltaY*0.0012)));},{passive:false});};
+R30.bayUI=function(body){var B=R30.bay;body.innerHTML='';
+  if(B.tab==='c'){var st=R30.st();
+    var rp=R30.el('div','r3row',null,body);R30.el('h4',null,'Livery',rp);var ch=R30.el('div','r3chips',null,rp);
+    R30.PALS.forEach(function(P){var b=R30.el('button','r3pal'+(JSON.stringify(P.p)===JSON.stringify(st.pal)?' on':''),null,ch),i=R30.el('i',null,null,b);
+      (P.p?[P.p.p,P.p.s,P.p.t]:['#9e1405','#ebe3cf','#e7b04e']).forEach(function(c){R30.el('u',null,null,i).style.background=c;});R30.el('span',null,P.n,b);
+      b.addEventListener('click',function(){st.pal=P.p?JSON.parse(JSON.stringify(P.p)):null;persist();B.L.pal=st.pal;R30.bayUI(body);});});
+    [['p','Primary','Fabric and enamel'],['s','Secondary','Ceramic shells'],['t','Tertiary','Trim']].forEach(function(q){var r=R30.el('div','r3row',null,body);R30.el('h4',null,q[1]+' · '+q[2],r);var cc=R30.el('div','r3chips',null,r);
+      var cur=st.pal?st.pal[q[0]]:null,sws={p:['#9e1405','#24544f','#1f2c4c','#3b4148','#b8211c','#a8661f','#dfe3e6','#1c1d20','#4b5d2a','#5a2a6b'],s:['#ebe3cf','#decfb3','#f6f5f1','#d6d9dc','#8d9399','#c9b48a','#2a2d31'],t:['#e7b04e','#c9a24a','#cb7043','#e07a2f','#c9ccd0','#5d4029','#3d7fb8']}[q[0]];
+      sws.forEach(function(c){var b=R30.el('button','r3sw'+(cur&&cur.toLowerCase()===c?' on':''),null,cc);b.style.background=c;b.setAttribute('aria-label',q[1]+' '+c);
+        b.addEventListener('click',function(){R30.baySet1(q[0],c);R30.bayUI(body);});});
+      var pk=R30.el('label','r3pick',null,cc),inp=R30.el('input',null,null,pk);inp.type='color';inp.value=cur||'#888888';inp.addEventListener('input',function(){R30.baySet1(q[0],inp.value);});inp.addEventListener('change',function(){R30.bayUI(body);});});
+    R30.el('p','r3hint','Colours show on the suit in the field and in photos. Markings, lamps and visors keep their finish.',body);return;}
+  R30.SLOTS.forEach(function(S){var own=S.o.filter(R30.owned);if(S.k!=='Suit'&&B.L.Suit==='HardShell'&&(S.k==='Torso'||S.k==='Guards'))return;
+    var r=R30.el('div','r3row',null,body);R30.el('h4',null,S.t,r);var cc=R30.el('div','r3chips',null,r);
+    S.o.forEach(function(o){var b=R30.el('button','r3chip'+((B.L[S.k]||'')===o.id?' on':''),o.n,cc);b.disabled=!R30.owned(o);if(!R30.owned(o))b.title='Not owned yet';
+      b.addEventListener('click',function(){if(B.anim||(B.L[S.k]||'')===o.id)return;R30.st().disp[S.k]=o.id;persist();var it=o.k?CAT.filter(function(i){return i.k===o.k;})[0]:{name:o.n,rate:'Standard kit',k:'',cat:'suit'};
+        R30.bayFit(S.k,o.id,it);R30.bayUI(body);});});});
+  R30.el('p','r3hint','Owned parts can be fitted for show. Ratings always come from everything you own. Drag to turn the suit; pinch to zoom.',body);};
+R30.baySet1=function(k,c){var st=R30.st();if(!st.pal)st.pal={p:'#9e1405',s:'#ebe3cf',t:'#e7b04e'};st.pal[k]=c;persist();R30.bay.L.pal=st.pal;};
+// after a purchase: which part to show and where to look
+R30.FOCUSK={ins1:'Torso',cold4:'Torso',hot1:'Torso',hot2:'Torso',rad2:'Torso',radx:'Torso',rad3b:'Torso',seal1:'Torso',seal2:'Torso',seal3:'Torso',sealkit:'Torso',abr7:'Torso',abr9:'Torso',
+  glove1:'hands',glove2:'hands',boot1:'feet',boot2:'feet',pow2:'Battery',air1:'PLSS',visor:'Helmet',vis1:'Helmet',vis2:'Helmet'};
+R30.bayFitItem=function(it){var B=R30.bay,m=R30.slotOfKey(it.k);
+  if(m){R30.st().disp[m.s.k]=m.o.id;persist();R30.bayFit(m.s.k,m.o.id,it);}
+  else if(/^(rad2|radx|rad3b)$/.test(it.k)&&upg('rad1')){R30.st().disp.Torso='Overlay_RadVest';persist();B.L.panel=R30.look().panel;R30.bayFit('Torso','Overlay_RadVest',it);}
+  else{B.focus=R30.FOCUS[R30.FOCUSK[it.k]]||R30.FOCUS.Torso;B.L=R30.look();setTimeout(function(){if(B.open){B.card(it);R30.bayHiss();}},1100);}
+  if(B.O)R30.bayUI(B.O.querySelector('.r3sheet>div:last-child'));};
+
+/* ---- ways in: buying suit or helmet gear at a station, and a Fitting bay button on the outfitter's blueprint ---- */
+(function(){var b0=stBuy;stBuy=function(it,v,price,after){var had=upg(it.k);var r=b0.apply(this,arguments);
+    if(!had&&upg(it.k)&&(it.cat==='suit'||it.cat==='helm')&&STS.open&&!STS.cap&&!R30.bay.open)setTimeout(function(){R30.bayOpen(it);},250);return r;};
+  var s0=shopRender;shopRender=function(box,ctx,tab){s0.apply(this,arguments);if(!ctx||ctx.where==='capsule')return;var hd=box.querySelector('.bpHead');if(!hd)return;
+    var b=R30.el('button','btn quiet bpBay','Fitting bay ›',hd);b.addEventListener('click',function(){R30.bayOpen(null);});};})();
+
+
+===== FILE: src/round30/r30_bay2.js.txt =====
+/* ================= round 30.1: the fitting bay set (ChatGPT batch 5), its service arms, turntable and cameras ================= */
+/* The room comes from Fitting-Bay.glb. Its two service arms do the swaps: each reaches the part with simple two-link
+   reaching, closes its jaws, and carries the part away or into place. Packs and batteries are done with the suit turned
+   on the turntable, back to the arms. Boots, layers, guards and the hard shell are laid on from the boots up. */
+
+/* ---- lights: the set's six spotlights, plus a soft fill so nothing goes black ---- */
+R30.bayGL=function(cv){var g=cv.getContext('webgl2',{antialias:true,alpha:false})||cv.getContext('webgl',{antialias:true,alpha:false});if(!g)return null;
+  var gl1=!(typeof WebGL2RenderingContext!=='undefined'&&g instanceof WebGL2RenderingContext);if(gl1)g.getExtension('OES_element_index_uint');
+  function sh(t,s){var o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.warn(g.getShaderInfoLog(o));return o;}
+  var VS='attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uVP;uniform mat4 uM;varying vec3 vW;varying vec3 vN;varying vec2 vT;'+
+    'void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*w;}';
+  var FS='precision highp float;varying vec3 vW;varying vec3 vN;varying vec2 vT;uniform vec4 uBase;uniform sampler2D uTex;uniform float uHasTex;uniform float uMet;uniform float uRough;'+
+    'uniform vec3 uEm;uniform vec3 uCam;uniform float uDis;uniform float uDisY;uniform float uFlash;uniform vec3 uSP[6];uniform vec3 uSD[6];uniform vec3 uSC[6];uniform vec2 uSK[6];'+
+    'vec3 env(vec3 d){float u=clamp(d.y*0.5+0.5,0.0,1.0);vec3 c=mix(vec3(0.035,0.036,0.04),vec3(0.11,0.12,0.135),smoothstep(0.25,0.85,u));'+
+    ' c+=vec3(1.4,1.35,1.25)*pow(max(0.0,cos(d.x*7.0)),50.0)*smoothstep(0.5,0.9,d.y);c+=vec3(1.1,1.15,1.2)*pow(max(0.0,abs(d.x)),40.0)*smoothstep(-0.2,0.3,d.y)*0.5;return c;}'+
+    'float hash(vec3 p){return fract(sin(dot(floor(p*70.0),vec3(12.9898,78.233,37.719)))*43758.5453);}'+
+    'vec3 shade(vec3 n,vec3 v,vec3 L,vec3 C,vec3 dif,vec3 F0,float sp){float nl=max(dot(n,L),0.0);vec3 h=normalize(L+v);float nh=max(dot(n,h),0.0);vec3 F=F0+(1.0-F0)*pow(1.0-max(dot(h,v),0.0),5.0);'+
+    ' return C*nl*(dif*(1.0-F)+F*(sp+8.0)/25.13*pow(nh,sp));}'+
+    'void main(){if(uDis<1.5){float edge=uDisY+(hash(vW)-0.5)*0.05;if(vW.y>edge)discard;}'+
+    ' vec4 tx=uHasTex>0.5?texture2D(uTex,vT):vec4(1.0);vec3 base=uBase.rgb*pow(tx.rgb,vec3(2.2));'+
+    ' vec3 n=normalize(vN);vec3 v=normalize(uCam-vW);if(dot(n,v)<0.0)n=-n;float r=clamp(uRough,0.06,1.0),a=r*r,sp=2.0/(a*a)-2.0;'+
+    ' vec3 F0=mix(vec3(0.04),base,uMet),dif=base*(1.0-uMet),col=vec3(0.0);'+
+    ' col+=shade(n,v,normalize(vec3(-0.45,0.8,-0.85)),vec3(0.9,0.82,0.72),dif,F0,sp);col+=shade(n,v,normalize(vec3(0.7,0.4,-0.5)),vec3(0.18,0.22,0.3),dif,F0,sp);'+
+    ' for(int i=0;i<6;i++){vec3 d=uSP[i]-vW;float l2=max(dot(d,d),0.25);vec3 L=d*inversesqrt(l2);float cs=dot(-L,uSD[i]);float k=smoothstep(uSK[i].y,uSK[i].x,cs);'+
+    '  col+=shade(n,v,L,uSC[i]*(k/l2),dif,F0,sp);}'+
+    ' float hemi=0.5+0.5*n.y;col+=dif*mix(vec3(0.07,0.065,0.06),vec3(0.14,0.15,0.17),hemi);'+
+    ' vec3 Fv=F0+(1.0-F0)*pow(1.0-max(dot(n,v),0.0),5.0);col+=env(reflect(-v,n))*Fv*(1.0-r*0.8);'+
+    ' col+=uEm;if(uDis<1.5){float e=smoothstep(0.035,0.0,abs(vW.y-uDisY));col+=vec3(3.0,1.7,0.5)*e;}col+=vec3(1.6,1.2,0.6)*uFlash;'+
+    ' col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);gl_FragColor=vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),uBase.a);}';
+  var p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,VS));g.attachShader(p,sh(g.FRAGMENT_SHADER,FS));['aP','aN','aT'].forEach(function(n,i){g.bindAttribLocation(p,i,n);});g.linkProgram(p);
+  var U={};['uVP','uM','uBase','uTex','uHasTex','uMet','uRough','uEm','uCam','uDis','uDisY','uFlash','uSP','uSD','uSC','uSK'].forEach(function(n){U[n]=g.getUniformLocation(p,n)||g.getUniformLocation(p,n+'[0]');});
+  var white=g.createTexture();g.bindTexture(g.TEXTURE_2D,white);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+  return {g:g,p:p,U:U,white:white};};
+R30.bayLights=function(m){var js=m.js,P=[],D=[],C=[],K=[];if(!js)return null;var lights=((js.extensions||{}).KHR_lights_punctual||{}).lights||[];
+  m.nodes.forEach(function(nd,i){var ex=m.raw[i].extensions&&m.raw[i].extensions.KHR_lights_punctual;if(!ex)return;var Lt=lights[ex.light],W=m.rest[i];if(!Lt||P.length>=18)return;
+    var d=R30.M4.pt(W,[0,0,-1]),o=R30.M4.pt(W,[0,0,0]),dir=[d[0]-o[0],d[1]-o[1],d[2]-o[2]],l=Math.hypot(dir[0],dir[1],dir[2]);
+    var I=(Lt.intensity||1000)*0.00042,c=Lt.color||[1,1,1],sp=Lt.spot||{innerConeAngle:0.3,outerConeAngle:0.8};
+    P.push(o[0],o[1],o[2]);D.push(dir[0]/l,dir[1]/l,dir[2]/l);C.push(c[0]*I,c[1]*I,c[2]*I);K.push(Math.cos(sp.innerConeAngle),Math.cos(sp.outerConeAngle));});
+  while(P.length<18){P.push(0,-50,0);D.push(0,-1,0);C.push(0,0,0);K.push(1,0.99);}
+  return {P:new Float32Array(P),D:new Float32Array(D),C:new Float32Array(C),K:new Float32Array(K)};};
+// keep the raw glTF nodes and rest matrices alongside the parsed model: lights, cameras and arm joints need them
+(function(){var p0=R30.bayParse;R30.bayParse=function(G,buf){var m=p0(G,buf),dv=new DataView(buf),jl=dv.getUint32(12,true);
+  m.js=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl)));m.raw=m.js.nodes;m.rest=[];
+  (function w(i,P){var M=R30.M4.mul(P,m.nodes[i].L);m.rest[i]=M;m.nodes[i].ch.forEach(function(c){w(c,M);});});
+  m.roots.forEach(function(r){(function w(i,P){var M=R30.M4.mul(P,m.nodes[i].L);m.rest[i]=M;m.nodes[i].ch.forEach(function(c){w(c,M);});})(r,R30.M4.I());});
+  return m;};})();
+
+/* ---- the set, once loaded: cameras (as orbit settings), arms, lights ---- */
+R30.bayRig=function(m){var B=R30.bay,pos=function(n){var i=m.byName[n];return i==null?null:R30.M4.pt(m.rest[i],[0,0,0]);};
+  var cams={};m.nodes.forEach(function(nd,i){if(!/^Cam_/.test(nd.name))return;var W=m.rest[i],e=R30.M4.pt(W,[0,0,0]),f=R30.M4.pt(W,[0,0,-1]),ex=m.raw[i].extras||{},fd=ex.focusDistance||2;
+    var dir=[f[0]-e[0],f[1]-e[1],f[2]-e[2]],l=Math.hypot(dir[0],dir[1],dir[2]);dir=[dir[0]/l,dir[1]/l,dir[2]/l];var t=[e[0]+dir[0]*fd,e[1]+dir[1]*fd,e[2]+dir[2]*fd];
+    cams[nd.name.slice(4)]={t:t,y:Math.atan2(-dir[0],dir[2]),p:Math.asin(-dir[1]),d:fd,fov:(ex.verticalFovDegrees||38)*Math.PI/180};});
+  var arms={};['L','R'].forEach(function(s){var S=pos('Arm_'+s+'_Shoulder'),E=pos('Arm_'+s+'_Elbow'),W=pos('Arm_'+s+'_Wrist'),Gp=pos('Arm_'+s+'_Gripper'),Ja=pos('Arm_'+s+'_Jaw_A'),Jb=pos('Arm_'+s+'_Jaw_B');
+    if(!S||!E||!W||!Gp)return;var J=[(Ja[0]+Jb[0])/2,(Ja[1]+Jb[1])/2-0.06,S[2]];
+    arms[s]={S:S,E:E,W:W,J:J,L1:Math.hypot(E[0]-S[0],E[1]-S[1]),L2:Math.hypot(W[0]-E[0],W[1]-E[1]),V:[J[0]-W[0],J[1]-W[1]],a1:Math.atan2(E[1]-S[1],E[0]-S[0]),a2:Math.atan2(W[1]-E[1],W[0]-E[0]),
+      side:s==='L'?-1:1,cur:{T:J.slice(),c:0},rest:J.slice()};});
+  var room=null;m.nodes.forEach(function(nd,i){if(nd.name!=='Room')return;var mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];(function w(k){var n=m.nodes[k];if(n.mesh!=null)m.meshes[n.mesh].forEach(function(pr){
+      for(var a=0;a<3;a++){var A=R30.M4.pt(m.rest[k],pr.mn),Bq=R30.M4.pt(m.rest[k],pr.mx);mn[a]=Math.min(mn[a],A[a],Bq[a]);mx[a]=Math.max(mx[a],A[a],Bq[a]);}});n.ch.forEach(w);})(i);room={mn:mn,mx:mx};});
+  B.rig={cams:cams,arms:arms,room:room,lights:R30.bayLights(m)};};
+// two-link reach in the arm's plane: base slides along the rail, shoulder and elbow bend, wrist keeps the jaws pointing down
+R30.armIK=function(A,T){var dy=T[1]-A.V[1]-A.S[1],Wt=[T[0]-A.V[0],T[1]-A.V[1]],R=(A.L1+A.L2)*0.96,h=Math.sqrt(Math.max(0,R*R-dy*dy)),off=Math.min(0.55,h*0.9);
+  var sx=A.side<0?Math.max(A.S[0]-0.35,Math.min(-0.12,Wt[0]-off)):Math.min(A.S[0]+0.35,Math.max(0.12,Wt[0]+off)),S=[sx,A.S[1]],d=[Wt[0]-S[0],Wt[1]-S[1]],D=Math.hypot(d[0],d[1]);
+  D=Math.max(Math.abs(A.L1-A.L2)+1e-3,Math.min(A.L1+A.L2-1e-3,D));var ph=Math.atan2(d[1],d[0]),ca=(A.L1*A.L1+D*D-A.L2*A.L2)/(2*A.L1*D),al=Math.acos(Math.max(-1,Math.min(1,ca)));
+  function wrap(x){return Math.atan2(Math.sin(x),Math.cos(x));}
+  var c1=ph+al,c2=ph-al,a1=Math.abs(wrap(c1-A.a1))<Math.abs(wrap(c2-A.a1))?c1:c2,E=[S[0]+A.L1*Math.cos(a1),S[1]+A.L1*Math.sin(a1)],a2=Math.atan2(Wt[1]-E[1],Wt[0]-E[0]);
+  var d1=wrap(a1-A.a1),d2=wrap(a2-A.a2)-d1,Wp=[E[0]+A.L2*Math.cos(a2),E[1]+A.L2*Math.sin(a2)];
+  return {dx:sx-A.S[0],d1:d1,d2:d2,d3:-(d1+d2),J:[Wp[0]+A.V[0],Wp[1]+A.V[1],A.S[2]]};};
+R30.armExtra=function(s,ik,c){var M=R30.M4,X={};X['Arm_'+s+'_Base']=M.T(ik.dx,0,0);X['Arm_'+s+'_Shoulder']=M.R([0,0,1],ik.d1);X['Arm_'+s+'_Elbow']=M.R([0,0,1],ik.d2);X['Arm_'+s+'_Wrist']=M.R([0,0,1],ik.d3);
+  X['Arm_'+s+'_Jaw_A']=M.R([0,0,1],0.24*c);X['Arm_'+s+'_Jaw_B']=M.R([0,0,1],-0.24*c);return X;};
+
+/* ---- where each part is gripped, in the suit's own frame ---- */
+R30.GRIP={Helmet:[[0,1.80,0]],PLSS:[[0,1.40,0.30]],Battery:[[0.29,1.60,0.40]],Gloves:[[-0.33,0.84,-0.10],[0.33,0.84,-0.10]]};
+R30.CRANE={Helmet:1,PLSS:1,Battery:1,Gloves:1};
+R30.FOCUS2={all:'Overview',Helmet:'Helmet',PLSS:'Torso',Battery:'Torso',Torso:'Torso',Guards:'Overview',Suit:'Overview',Gloves:'Gloves',Boots:'Boots',hands:'Gloves',feet:'Boots'};
+R30.bayFocus=function(k){var B=R30.bay,r=B.rig,n=R30.FOCUS2[k]||k;if(r&&r.cams[n])return r.cams[n];return R30.FOCUS[k]||R30.FOCUS.all;};
+R30.FOCUSK.glove1='hands';
+
+/* the suit's frame: turned on the turntable, raised for thermal soles */
+R30.baySuitM=function(){var B=R30.bay,lf=R30.LIFT[B.L.Boots]||0;return R30.M4.mul(R30.M4.R([0,1,0],B.yaw||0),R30.M4.T(0,lf,0));};
+R30.bayScene=function(t){var B=R30.bay,L=B.L,A=B.anim,hard=L.Suit==='HardShell',suit=R30.bayModel(hard?'HardShell':'Explorer'),M=R30.M4;if(!suit){R30.bayLoad(hard?'HardShell':'Explorer');return;}
+  var root=R30.baySuitM(),inv=M.R([0,1,0],-(B.yaw||0));
+  function loc(o){var p=M.pt(inv,o);return M.T(p[0],p[1],p[2]);}             // world offsets become the suit's own
+  var hide={},extra={};if(L.Helmet)hide.Helmet_body=1;if(L.PLSS)hide.PLSS_body=1;if(L.Gloves){hide.Glove_L_body=1;hide.Glove_R_body=1;}if(L.Boots){hide.Boot_L_body=1;hide.Boot_R_body=1;}
+  var off=A&&A.off||{};['Helmet','PLSS','Glove_L','Glove_R'].forEach(function(s){if(off[s])extra[s]=loc(off[s]);});
+  var suitDraw=A&&A.sock==='Suit'&&A.phase==='in'?{dis:0,disY:A.disY}:null;
+  var W=R30.bayWalk(suit,root,{hide:hide,extra:extra,draw:suitDraw},L);
+  function part(name,at,ex,draw){var m=R30.bayModel(name);if(!m){R30.bayLoad(name);return null;}return R30.bayWalk(m,at,{extra:ex,draw:draw},L);}
+  if(L.Helmet)part(L.Helmet,W.Helmet);
+  var rad=B.rad==null?0:B.rad;if(L.PLSS)part(L.PLSS,W.PLSS,L.PLSS==='PLSS_Cooling'?{Radiator_L:M.R([0,1,0],-Math.PI*rad),Radiator_R:M.R([0,1,0],Math.PI*rad)}:null);
+  if(L.Battery){var bo=off.Battery;part(L.Battery,bo?M.mul(M.T(bo[0],bo[1],bo[2]),W.PLSS):W.PLSS);}
+  if(L.Gloves)['L','R'].forEach(function(s){part(L.Gloves+'_'+s,W['Glove_'+s]);});
+  if(L.Boots){var bd=A&&A.sock==='Boots'&&A.phase==='in'?{dis:0,disY:A.disY}:null;['L','R'].forEach(function(s){part(L.Boots+'_'+s,W['Boot_'+s],null,bd);});}
+  if(!hard){var lay=A&&A.sock==='Torso'&&A.phase==='in'?{dis:0,disY:A.disY}:null;if(L.Torso)part(L.Torso,root,null,lay);
+    if(L.Guards){var gd=A&&A.sock==='Guards'&&A.phase==='in'?{dis:0,disY:A.disY}:null;['Knee_L','Knee_R','Elbow_L','Elbow_R'].forEach(function(s){part('Guard_'+s,W[s],null,gd);});}}
+  B.W=W;};
+R30.baySetDraw=function(){var B=R30.bay,m=R30.bayModel('FittingBay');if(!m){R30.bayLoad('FittingBay');return;}if(!B.rig)R30.bayRig(m);
+  var X={},lf=R30.LIFT[B.L.Boots]||0;if(lf){X.Clamp_L=R30.M4.T(0,lf,0);X.Clamp_R=R30.M4.T(0,lf,0);}
+  ['L','R'].forEach(function(s){var A=B.rig.arms[s];if(!A)return;var ik=R30.armIK(A,A.cur.T);A.J=ik.J;var e=R30.armExtra(s,ik,A.cur.c);for(var k in e)X[k]=e[k];});
+  R30.bayWalk(m,R30.M4.I(),{extra:X},null);};
+
+R30.bayCam=function(dt){var B=R30.bay,c=B.cam,f=B.focus;var k=Math.min(1,dt*2.2);
+  if(f&&!B.drag){c.t=c.t.map(function(v,i){return v+(f.t[i]-v)*k;});var dy=f.y-c.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.y+=dy*k;c.p+=(f.p-c.p)*k;c.d+=(f.d-c.d)*k;c.fov+=((f.fov||0.66)-c.fov)*k;}
+  var asp=B.cv.width/B.cv.height,cp=Math.cos(c.p),d=c.d;
+  var e=[c.t[0]+Math.sin(c.y)*cp*d,c.t[1]+Math.sin(c.p)*d,c.t[2]-Math.cos(c.y)*cp*d],r=B.rig&&B.rig.room;
+  if(r){e[0]=Math.max(r.mn[0]+0.2,Math.min(r.mx[0]-0.2,e[0]));e[1]=Math.max(0.1,Math.min(r.mx[1]-0.15,e[1]));e[2]=Math.max(r.mn[2]+0.2,Math.min(Math.min(r.mx[2],1.05)-0.1,e[2]));}
+  // the set's views are framed for 16:9; on a tall screen widen the view instead of backing into the wall
+  var tf=Math.tan(c.fov/2)*Math.min(2.2,Math.pow(Math.max(1,1.778/asp),0.72));var P=R30.M4.persp(2*Math.atan(tf),asp,0.02,40);P[9]=asp<1?(c.t[1]<0.6?-0.08:c.t[1]<1.1?-0.2:-0.3):-0.08;
+  return {e:e,V:R30.M4.look(e,c.t,[0,1,0]),P:P};};
+R30.bayFrame=function(now){var B=R30.bay;if(!B.open)return;B.raf=requestAnimationFrame(R30.bayFrame);var dt=Math.min(0.05,(now-(B.last||now))/1000);B.last=now;
+  var cv=B.cv,dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  if(B.rig&&B.focus&&B.focus.legacy){B.focus=R30.bayFocus(B.focus.legacy);}
+  if(B.anim)R30.bayAnim(dt);else R30.bayIdle(dt);if(B.radT!=null){B.rad=Math.min(1,(B.rad||0)+dt*0.7);}
+  B.yaw=(B.yaw||0)+((B.yawT||0)-(B.yaw||0))*Math.min(1,dt*2.2);
+  var G=B.G,g=G.g,cam=R30.bayCam(dt);g.viewport(0,0,w,h);g.clearColor(0.02,0.026,0.034,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.enable(g.DEPTH_TEST);g.disable(g.CULL_FACE);
+  g.useProgram(G.p);g.uniformMatrix4fv(G.U.uVP,false,new Float32Array(R30.M4.mul(cam.P,cam.V)));g.uniform3f(G.U.uCam,cam.e[0],cam.e[1],cam.e[2]);g.uniform1i(G.U.uTex,0);
+  var Lt=B.rig&&B.rig.lights;if(Lt){g.uniform3fv(G.U.uSP,Lt.P);g.uniform3fv(G.U.uSD,Lt.D);g.uniform3fv(G.U.uSC,Lt.C);g.uniform2fv(G.U.uSK,Lt.K);}
+  else{g.uniform3fv(G.U.uSP,new Float32Array(18));g.uniform3fv(G.U.uSD,new Float32Array(18));g.uniform3fv(G.U.uSC,new Float32Array(18));g.uniform2fv(G.U.uSK,new Float32Array(12));}
+  R30.baySetDraw();R30.bayScene(now/1000);
+  var busy=!R30.bayModel(B.L.Suit==='HardShell'?'HardShell':'Explorer')||!R30.bayModel('FittingBay');B.busy.hidden=!busy;};
+// arms drift home and open their jaws when idle
+R30.bayIdle=function(dt){var r=R30.bay.rig;if(!r)return;['L','R'].forEach(function(s){var A=r.arms[s];if(!A)return;var k=Math.min(1,dt*2.5);for(var i=0;i<3;i++)A.cur.T[i]+=(A.rest[i]-A.cur.T[i])*k;A.cur.c+=(0-A.cur.c)*k;});};
+
+/* ---- the fitting ---- */
+R30.bayFit=function(sock,newId,item){var B=R30.bay,L=B.L,old=L[sock]||'';
+  var need=function(n){if(n)R30.bayLoad(n);};
+  if(sock==='Gloves'||sock==='Boots'){if(newId){need(newId+'_L');need(newId+'_R');}}else if(newId==='Guards')['Knee_L','Knee_R','Elbow_L','Elbow_R'].forEach(function(s){need('Guard_'+s);});
+  else if(sock==='Suit')need(newId?'HardShell':'Explorer');else need(newId);
+  B.focus=R30.bayFocus(sock);B.cardOff();B.yawT=(sock==='PLSS'||sock==='Battery')?Math.PI:0;
+  B.anim={sock:sock,old:old,nu:newId,item:item,t:0,crane:!!R30.CRANE[sock]&&!!(B.rig&&B.rig.arms.L),off:{},swapped:false};
+  if(sock==='PLSS'&&newId==='PLSS_Cooling'){B.rad=0;B.radT=null;}};
+R30.bayAnim=function(dt){var B=R30.bay,A=B.anim,L=B.L,M=R30.M4;A.t+=dt;var t=A.t;
+  function ease(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+  function sw(){if(!A.swapped){A.swapped=true;L[A.sock]=A.nu;if(B.body)R30.bayUI(B.body);}}
+  var lname=A.nu?(A.sock==='Gloves'||A.sock==='Boots'?A.nu+'_L':A.nu==='Guards'?'Guard_Knee_L':A.sock==='Suit'?'HardShell':A.nu):(A.sock==='Suit'?'Explorer':null),loaded=!lname||R30.bayModel(lname);
+  if(!A.crane){                                                   // laid on from the boots up
+    if(t<1.2)return;if(!loaded){A.t-=dt;return;}sw();A.phase='in';var p=(t-1.2)/2.4;A.disY=-0.05+p*2.15;
+    if(p>=1){A.phase='done';if(!A.carded){A.carded=true;B.card(A.item);R30.bayHiss();}if(p>2.2){B.anim=null;B.focus=R30.bayFocus('all');}}return;}
+  // arm work. Grip points in world space (the suit may be turning on the turntable: wait for it)
+  if(Math.abs((B.yaw||0)-(B.yawT||0))>0.03&&!A.started)return;A.started=true;
+  var root=R30.baySuitM(),G=R30.GRIP[A.sock].map(function(p){return M.pt(root,p);}),arms=A.sock==='Gloves'?[['L',0],['R',1]]:[['L',0],['R',0]],hasOld=!!A.old||A.sock!=='Battery';
+  // one arm takes the old part out to its side; the other (or the same one, for gloves) brings the new part from its side
+  var t0=0.2,T1=t0+0.9,T2=T1+0.5,T3=T2+0.35,T4=T3+0.6,T5=T4+0.7;                 // reach above, down, grip, lift, carry out
+  var u=hasOld?t:t+T5;var both=A.sock==='Gloves',swapAt=T5,N0=T5+0.15,N1=N0+0.9,N2=N1+0.6,N3=N2+0.5,N4=N3+0.35,N5=N4+0.8;
+  function lerp(a,b,k){return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];}
+  arms.forEach(function(q,ai){var s=q[0],Ar=B.rig.arms[s],P=G[q[1]],side=Ar.side,out=[P[0]+side*0.75,P[1]+0.42,P[2]],up=[P[0],P[1]+0.32,P[2]],T=Ar.cur.T,c=0,carry=null;
+    var takesOld=both||s==='L',bringsNew=both||s==='R';
+    if(u<swapAt){if(!takesOld){T=Ar.rest;c=0;}else if(u<T1){T=lerp(Ar.rest,up,ease((u-t0)/(T1-t0)));}else if(u<T2){T=lerp(up,P,ease((u-T1)/(T2-T1)));}
+      else if(u<T3){T=P;c=ease((u-T2)/(T3-T2));carry=c>0.8?'old':null;}else if(u<T4){T=lerp(P,up,ease((u-T3)/(T4-T3)));c=1;carry='old';}else{T=lerp(up,out,ease((u-T4)/(T5-T4)));c=1;carry='old';}}
+    else{if(!bringsNew){T=lerp(Ar.cur.T,Ar.rest,0.08);c=0;}else if(u<N0){T=out;c=1;carry='new';}else if(u<N1){T=lerp(out,up,ease((u-N0)/(N1-N0)));c=1;carry='new';}else if(u<N2){T=lerp(up,P,ease((u-N1)/(N2-N1)));c=1;carry='new';}
+      else if(u<N3){T=P;c=1-ease((u-N2)/(N3-N2));carry=c>0.5?'new':null;}else{T=lerp(P,Ar.rest,ease((u-N3)/(N5-N3)));c=0;}}
+    Ar.cur.T=T;Ar.cur.c=c;var ik=R30.armIK(Ar,T),J=[ik.J[0],ik.J[1],P[2]],o=carry?[J[0]-P[0],J[1]-P[1],0]:null;
+    var key=A.sock==='Gloves'?'Glove_'+s:A.sock;if(carry||ai===0||both)A.off[key]=o;});
+  if(u>=swapAt){if(!loaded){A.t-=dt;return;}sw();}
+  if(u>N2+0.3&&!A.locked){A.locked=true;A.flash=1;R30.bayHiss();}
+  if(u>N3&&!A.carded){A.carded=true;A.off={};B.card(A.item);if(A.sock==='PLSS'&&A.nu==='PLSS_Cooling')B.radT=0;}
+  if(u>N5+2.2){B.anim=null;B.yawT=0;B.focus=R30.bayFocus('all');}};
+
+/* opening: the bay set loads with the suit; the first view is the set's own overview */
+(function(){var o0=R30.bayOpen;R30.bayOpen=function(fit){o0(fit);var B=R30.bay;if(!B.open)return;R30.bayLoad('FittingBay');B.yaw=B.yawT=0;
+    B.cam={t:[0,1.41,0],y:0.35,p:0.1,d:5.9,fov:0.70};B.focus={legacy:'all',t:[0,1.41,0],y:0.08,p:0.08,d:5.37,fov:0.66};
+    if(B.rig)B.focus=R30.bayFocus('all');};
+  var f0=R30.bayFitItem;R30.bayFitItem=function(it){f0(it);var B=R30.bay,k=R30.FOCUSK[it.k];if(!R30.slotOfKey(it.k)&&k)B.focus=R30.bayFocus(k);};})();
+
+
+===== FILE: src/round30/r30_hubs.js.txt =====
+/* ================= round 30.1: the eight hubs, each with its own model ================= */
+// Ring radius (m, habitat floor) from each model. Rings spin for 1 g at the floor; Messina's second wheel turns the other way.
+R30.HUB={meridian:{r:216.9},venus:{r:0,aero:true},tharsis:{r:177.1},ceres:{r:180.5},valhalla:{r:201.9},titan:{r:156.2},titania:{r:130.6,ring2:true},triton:{r:118.4}};
+R30.hubMods={};
+(function(){
+  var spin0=svSpin;svSpin=function(S,k){var H=S&&S.tier==='hub'&&R30.HUB[k];if(!H)return spin0(S,k);if(H.aero)return {r:0,rpm:0,g:0,aero:true};
+    var w=Math.sqrt(9.81/H.r),rpm=w*60/(2*Math.PI);return {r:H.r,rpm:rpm,g:w*w*H.r/9.81};};
+  var gt0=svGText;svGText=function(S,k,ring){if(S&&S.tier==='hub'&&R30.HUB[k]&&R30.HUB[k].aero)return 'Venus gravity · 0.90 g';return gt0(S,k,ring);};
+  var open0=svOpen;svOpen=function(opt){open0(opt);var S=STN[STS.key];if(S&&S.tier==='hub'&&R30.HUB[STS.key]&&R30.HUB[STS.key].aero)$('svGrav').textContent='Floats in the cloud deck · Venus gravity 0.90 g · no spin';};
+  var load0=svLoad;svLoad=function(kind){var k=STS.key;if(kind!=='hub'||!R30.HUB[k])return load0(kind);
+    if(R30.hubMods[k]){SV.mods.hub=R30.hubMods[k];return Promise.resolve(SV.mods.hub);}
+    return AJSON('stations/r30/hub_'+k+'.json').then(function(J){var M={grp:{core:{V:[],I:[]},ring:{V:[],I:[]},ring2:{V:[],I:[]}},parts:{},R:0};
+      J.parts.forEach(function(p){var P=svB64(p.P,Float32Array),I=svB64(p.I,Uint32Array),m=creaseMesh(P,I,0.79),gk=p.g==='ring2'?'ring2':p.g==='ring'?'ring':'core',G=M.grp[gk],base=G.V.length/10,c=p.c;
+        var s=[0,0,0],nn=m.V.length/6,rr=0;
+        for(var i=0;i<m.V.length;i+=6){G.V.push(m.V[i],m.V[i+1],m.V[i+2],m.V[i+3],m.V[i+4],m.V[i+5],c[0],c[1],c[2],p.e?1:0);s[0]+=m.V[i];s[1]+=m.V[i+1];s[2]+=m.V[i+2];
+          var d=Math.hypot(m.V[i],m.V[i+1],m.V[i+2]);if(d>M.R)M.R=d;rr+=Math.hypot(m.V[i],m.V[i+1]);}
+        for(i=0;i<m.I.length;i++)G.I.push(m.I[i]+base);
+        var q=M.parts[p.n]||(M.parts[p.n]={s:[0,0,0],n:0,rr:0,ring:gk!=='core',ring2:gk==='ring2'});q.s[0]+=s[0];q.s[1]+=s[1];q.s[2]+=s[2];q.n+=nn;q.rr+=rr;});
+      Object.keys(M.parts).forEach(function(n){var q=M.parts[n],a=[q.s[0]/q.n,q.s[1]/q.n,q.s[2]/q.n];if(q.ring){var r=Math.hypot(a[0],a[1])||1,t=q.rr/q.n/r;a[0]*=t;a[1]*=t;}q.a=a;});
+      M.base={core:M.grp.core.V.slice(),ring:M.grp.ring.V.slice(),ring2:M.grp.ring2.V.slice()};R30.hubMods[k]=M;SV.mods.hub=M;return M;});};
+  svUpload=function(M,S){var t=svOpTint(S),k=0.16;['core','ring','ring2'].forEach(function(g){if(!M.base[g])return;var B=M.base[g].slice();
+      if(g!=='core')for(var i=0;i<B.length;i+=10){var l=0.3*B[i+6]+0.6*B[i+7]+0.1*B[i+8];if(l>0.45&&!B[i+9]){B[i+6]=B[i+6]*(1-k)+t[0]*l*k;B[i+7]=B[i+7]*(1-k)+t[1]*l*k;B[i+8]=B[i+8]*(1-k)+t[2]*l*k;}}
+      if(M.gl&&M.gl[g]){SV.gl.deleteBuffer(M.gl[g].vb);SV.gl.deleteBuffer(M.gl[g].ib);}
+      M.gl=M.gl||{};M.gl[g]=M.grp[g]&&M.grp[g].I.length?svGroup(B,M.grp[g].I):null;});};
+  var draw0=svDraw;svDraw=function(now){draw0(now);var M=SV.mods[SV.kind],g=SV.gl;if(!M||!M.gl||!M.gl.ring2||!SV.VP)return;var o=M.gl.ring2;
+    g.uniformMatrix3fv(SV.P.u.uR,false,new Float32Array(svRotZ(-SV.ring)));g.uniform3fv(SV.P.u.uT,[0,0,0]);g.bindBuffer(g.ARRAY_BUFFER,o.vb);
+    g.vertexAttribPointer(0,3,g.FLOAT,false,40,0);g.vertexAttribPointer(1,3,g.FLOAT,false,40,12);g.vertexAttribPointer(2,3,g.FLOAT,false,40,24);g.vertexAttribPointer(3,1,g.FLOAT,false,40,36);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,o.ib);g.drawElements(g.TRIANGLES,o.n,o.big?g.UNSIGNED_INT:g.UNSIGNED_SHORT,0);};
+  svAnchor=function(id){var M=SV.mods[SV.kind],A=SVAREAS[SV.kind][id],s=[0,0,0],n=0,ring=0;A[1].forEach(function(pn){var q=M.parts[pn];if(!q)return;s[0]+=q.a[0];s[1]+=q.a[1];s[2]+=q.a[2];n++;ring=q.ring2?-1:q.ring?1:0;});
+    if(!n)return [0,0,0];s=[s[0]/n,s[1]/n,s[2]/n];if(ring){var an=SV.ring*ring,c=Math.cos(an),si=Math.sin(an);s=[s[0]*c-s[1]*si,s[0]*si+s[1]*c,s[2]];}return s;};
+})();
+// Ishtar floats about 54 km up in Venus's clouds: a hazy sulphur-yellow sky, no stars, cloud banks below
+(function(){var bg0=svBg;svBg=function(){if(!(STS.key==='venus'&&R30.HUB.venus))return bg0();var g=SV.gl,c=SV.bgC||(SV.bgC=document.createElement('canvas')),W=SV.c.width,H=SV.c.height,s=Math.min(1,1024/Math.max(W,H));W=Math.round(W*s);H=Math.round(H*s);
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H;}var x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,H);
+    gr.addColorStop(0,'#c9b98f');gr.addColorStop(0.45,'#e8d6a4');gr.addColorStop(0.62,'#f1e2b8');gr.addColorStop(1,'#a4834d');x.fillStyle=gr;x.fillRect(0,0,W,H);
+    var sun=x.createRadialGradient(W*0.72,H*0.16,0,W*0.72,H*0.16,W*0.55);sun.addColorStop(0,'rgba(255,250,232,0.9)');sun.addColorStop(0.25,'rgba(255,244,214,0.35)');sun.addColorStop(1,'rgba(255,240,210,0)');x.fillStyle=sun;x.fillRect(0,0,W,H);
+    for(var i=0;i<70;i++){var y=H*(0.58+0.42*Math.pow(h01(i,7,11),0.8)),w=W*(0.3+0.9*h01(i,7,12)),cx=W*h01(i,7,13),hh=H*(0.012+0.035*h01(i,7,14));
+      x.fillStyle='rgba('+(200+Math.round(40*h01(i,7,15)))+','+(170+Math.round(45*h01(i,7,16)))+',110,'+(0.18+0.25*h01(i,7,17)).toFixed(2)+')';x.beginPath();x.ellipse(cx,y,w/2,hh,0,0,6.2832);x.fill();}
+    var tp=x.createLinearGradient(0,0,0,H*0.24);tp.addColorStop(0,'rgba(28,20,8,0.72)');tp.addColorStop(1,'rgba(28,20,8,0)');x.fillStyle=tp;x.fillRect(0,0,W,H*0.24);   // keeps the station's name readable
+    g.bindTexture(g.TEXTURE_2D,SV.bgTex);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);};
+  // every room on the aerostat has Venus's own gravity, and its decks are not rings
+  var tb0=svTagsBuild;svTagsBuild=function(){tb0();if(STS.key!=='venus'||!R30.HUB.venus)return;
+    Array.prototype.forEach.call(document.querySelectorAll('#svTags .svTag'),function(t){var b=t.querySelector('b'),s=t.querySelector('span');if(s)s.textContent='0.90 g';if(b)b.textContent=b.textContent.replace('Commerce ring','Commerce deck');});};})();
+
+
+===== FILE: src/round30/r30_world.js.txt =====
+/* ================= round 30: the new explorer and capsule, visible upgrades, suit colours, a swaying antenna ================= */
+var R30={};
+R30.css=function(t){var s=document.createElement('style');s.textContent=t;document.head.appendChild(s);};
+R30.el=function(tag,cls,txt,par){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;if(par)par.appendChild(e);return e;};
+R30.b64=function(s,T){var x=atob(s),u=new Uint8Array(x.length);for(var i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return new T(u.buffer);};
+R30.hexLin=function(h){var n=parseInt(String(h).replace('#',''),16);return [(n>>16)&255,(n>>8)&255,n&255].map(function(c){c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);});};
+R30.st=function(){if(!save.r30)save.r30={disp:{},pal:null};if(!save.r30.disp)save.r30.disp={};return save.r30;};
+
+/* ---- which upgrade shows on which part of the suit. Every option is a real catalogue item; the last one owned wins
+   unless the player has picked another in the fitting bay ---- */
+R30.SLOTS=[
+ {k:'Helmet',t:'Helmet',o:[{id:'',n:'Pressure helmet'},{id:'Helmet_AntiGlare',k:'vis1',n:'Anti-glare visor'},{id:'Helmet_IR',k:'visor',n:'Infrared visor'},{id:'Helmet_Hardened',k:'vis2',n:'Hardened visor'}]},
+ {k:'PLSS',t:'Life-support pack',o:[{id:'',n:'Survey pack'},{id:'PLSS_TwinBottles',k:'air2',n:'High-pressure bottles'},{id:'PLSS_Rebreather',k:'air3',n:'Closed-loop rebreather'},{id:'PLSS_Cooling',k:'heat1',n:'Liquid cooling loop'},{id:'PLSS_Heater',k:'cold5',n:'Radioisotope heaters'}]},
+ {k:'Battery',t:'Power module',o:[{id:'',n:'None'},{id:'PLSS_Battery',k:'pow1',n:'Extended battery'}]},
+ {k:'Torso',t:'Outer layer',o:[{id:'',n:'Pressure fabric'},{id:'Overlay_RadVest',k:'rad1',n:'Radiation vest'},{id:'Overlay_Blanket',k:'ins3',n:'Multilayer blanket'},{id:'Overlay_WaterJacket',k:'rad3',n:'Water jacket'},{id:'Overlay_HeavyShield',k:'rad4',n:'Heavy shielding'}]},
+ {k:'Guards',t:'Joint guards',o:[{id:'',n:'None'},{id:'Guards',k:'abr6',n:'Knee and elbow guards'}]},
+ {k:'Gloves',t:'Gloves',o:[{id:'',n:'Survey gloves'},{id:'Glove_Heated',k:'glove2',n:'Heated gloves'}]},
+ {k:'Boots',t:'Boots',o:[{id:'',n:'Survey boots'},{id:'Boot_Thermal',k:'boot1',n:'Thermal boot soles'},{id:'Boot_Traction',k:'boot2',n:'Traction boots'}]},
+ {k:'Suit',t:'Suit',o:[{id:'',n:'Survey suit'},{id:'HardShell',k:'hard1',n:'Hard-shell pressure suit'}]}];
+R30.slotOfKey=function(k){var r=null;R30.SLOTS.forEach(function(s){s.o.forEach(function(o){if(o.k===k)r={s:s,o:o};});});return r;};
+R30.owned=function(o){return !o.k||upg(o.k);};
+R30.pick=function(sk){var S=R30.SLOTS.filter(function(s){return s.k===sk;})[0],d=R30.st().disp[sk];
+  if(d!=null){var o=S.o.filter(function(x){return x.id===d;})[0];if(o&&R30.owned(o))return o.id;}
+  var best='';S.o.forEach(function(o){if(o.id&&R30.owned(o))best=o.id;});return best;};
+R30.look=function(){var L={};R30.SLOTS.forEach(function(s){L[s.k]=R30.pick(s.k);});
+  // radiation panels change colour with the best shielding owned: polyethylene white, boron dark grey, tantalum gunmetal
+  L.panel=upg('rad3b')?[0.22,0.24,0.27]:upg('radx')?[0.10,0.10,0.11]:upg('rad2')?[0.80,0.80,0.77]:null;
+  L.pal=R30.st().pal;return L;};
+R30.DEF=[null,[0.619,0.078,0.012],[0.836,0.797,0.694],[0.797,0.421,0.076]];
+R30.lum=function(c){return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+R30.PALS=[
+ {n:'Survey orange',p:null},
+ {n:'Halvorsen fjord',p:{p:'#24544f',s:'#decfb3',t:'#cb7043'}},
+ {n:'Society navy',p:{p:'#1f2c4c',s:'#e8e2d2',t:'#c9a24a'}},
+ {n:'Kestrel slate',p:{p:'#3b4148',s:'#d6d9dc',t:'#e07a2f'}},
+ {n:'Guardians red',p:{p:'#b8211c',s:'#f2f0ea',t:'#c9ccd0'}},
+ {n:'Titan amber',p:{p:'#a8661f',s:'#e9dcc0',t:'#5d4029'}},
+ {n:'Polar white',p:{p:'#dfe3e6',s:'#f6f5f1',t:'#c9a24a'}},
+ {n:'Venera black',p:{p:'#1c1d20',s:'#8d9399',t:'#d4a23c'}}];
+
+/* ---- the explorer in the world: Field-detail parts composed into the nine moving groups the animation uses ---- */
+R30.GI={Explorer:0,Helmet:0,PLSS:0,Radiator_L:0,Radiator_R:0,Hip_L:1,Hip_R:2,Knee_L:3,Boot_L:3,Knee_R:4,Boot_R:4,Shoulder_L:5,Shoulder_R:6,Elbow_L:7,Glove_L:7,Elbow_R:8,Glove_R:8,Scanner_R:8};
+R30.S=2.0/1.954;      // the 1.954 m suit drawn 2 m tall, like every explorer before it
+R30.PV={hip:0.92*R30.S,knee:0.50*R30.S,sh:1.50*R30.S,el:1.20*R30.S};
+R30.dec=function(p){if(!p.V){p.V=R30.b64(p.v,Float32Array);p.I=R30.b64(p.i,p.nv>65535?Uint32Array:Uint16Array);p.C=R30.b64(p.c,Uint8Array);p.v=p.i=p.c=null;}return p;};
+R30.parts=function(W,L){var P=[],hard=L.Suit==='HardShell',base=W[hard?'HardShell':'base'];
+  base.forEach(function(p){if(L.Helmet&&p.s==='Helmet')return;if(L.PLSS&&p.s==='PLSS')return;if(L.Gloves&&/^Glove_/.test(p.s))return;if(L.Boots&&/^Boot_/.test(p.s))return;P.push(p);});
+  if(L.Gloves&&W[L.Gloves])P=P.concat(W[L.Gloves]);if(L.Boots&&W[L.Boots])P=P.concat(W[L.Boots]);
+  if(L.Helmet&&W[L.Helmet])P=P.concat(W[L.Helmet]);
+  if(L.PLSS&&W[L.PLSS])P=P.concat(W[L.PLSS]);
+  if(L.Battery&&W[L.Battery])P=P.concat(W[L.Battery]);
+  if(!hard){if(L.Torso&&W[L.Torso])P=P.concat(W[L.Torso]);if(L.Guards&&W.Guards)P=P.concat(W.Guards);}
+  return P.map(R30.dec);};
+R30.colour=function(L){var pal=L.pal,P=[null];if(pal)['p','s','t'].forEach(function(k){P.push(R30.hexLin(pal[k]));});
+  return function(ch,r,g,b){if(ch===4&&L.panel)return [L.panel[0]*0.88,L.panel[1]*0.88,L.panel[2]*0.88];
+    if(!pal||ch<1||ch>3)return [r,g,b];var k=R30.lum([r,g,b])/Math.max(1e-4,R30.lum(R30.DEF[ch])),c=P[ch];return [c[0]*k,c[1]*k,c[2]*k];};};
+R30.LIFT={Boot_Thermal:0.03};
+R30.compose=function(){var W=R30.W;if(!W||typeof gl==='undefined')return;var L=R30.look(),P=R30.parts(W,L),col=R30.colour(L),S=R30.S,G=[],lf=R30.LIFT[L.Boots]||0;for(var g=0;g<9;g++)G.push({V:[],I:[],n:0});
+  var pk={y0:9,z0:-9,z1:9};
+  P.forEach(function(p){var gi=R30.GI[p.s]||0,grp=G[gi],base=grp.V.length/9,V=p.V,C=p.C;
+    for(var v=0;v<p.nv;v++){var o=v*10,c=col(C[v],V[o+6],V[o+7],V[o+8]);grp.V.push(V[o]*S,(V[o+1]+lf)*S,V[o+2]*S,V[o+3],V[o+4],V[o+5],c[0],c[1],c[2]);
+      if(p.s==='PLSS'&&V[o+9]<0.5){if(V[o+1]+lf<pk.y0)pk.y0=V[o+1]+lf;if(V[o+2]>pk.z0)pk.z0=V[o+2];if(V[o+2]<pk.z1)pk.z1=V[o+2];}}
+    for(var i=0;i<p.ni;i++)grp.I.push(p.I[i]+base);});
+  var NV=0,NI=0;G.forEach(function(q){q.v0=NV;q.n=q.V.length/9;NV+=q.n;NI+=q.I.length;});
+  if(NV+EXX>65535){console.warn('r30 explorer too large',NV);return;}
+  var GV=new Float32Array(NV*9),IX=new Uint16Array(NI+EXX),o=0;
+  G.forEach(function(q){GV.set(q.V,q.v0*9);for(var i=0;i<q.I.length;i++)IX[o++]=q.I[i]+q.v0;q.V=q.I=null;});
+  for(var j=0;j<EXX;j++)IX[NI+j]=NV+j;
+  var B=bChar;B.arr=new Float32Array((NV+EXX)*10);B.cap=NV+EXX;B.n=0;
+  if(!B.ib)B.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,IX,gl.STATIC_DRAW);
+  // the pack's nozzles sit under its lowest edge, halfway through its depth
+  MOD.ex={G:G,GV:GV,IX:IX,NV:NV,NI:NI,r30:true,pv:{hip:(0.92+lf)*S,knee:(0.50+lf)*S,sh:(1.50+lf)*S,el:(1.20+lf)*S},noz:{y:(pk.y0<9?pk.y0:1.12)*S,z:(pk.z0>-9?(pk.z0+Math.max(pk.z1,0.12))/2:0.3)*S}};R30.sig=JSON.stringify(L);};
+R30.refresh=function(){if(!R30.W)return;var L=R30.look();if(JSON.stringify(L)!==R30.sig)R30.compose();};
+R30.load=function(){AJSON('models/r30/explorer_world.json').then(function(W){R30.W=W;R30.compose();}).catch(function(e){console.warn('r30 explorer',e);modelsLoad();});};
+R30.load();
+
+exBuild=function(B,fin,rot,Q){var kR=null,M=MOD.ex,PV=M.r30?(M.pv||R30.PV):{hip:0.95,knee:0.59,sh:1.50,el:1.23},mv=Q.mv,sw=Q.sw,air=Q.air,fl=Q.fl,fs=Q.fs,sa=Q.sa,now=Q.now,sh=Q.sh,pit=Q.pit,lt=Q.lt,fv=Q.fv,AF=[affOf(fin)],elR=null;
+  for(var sd=-1;sd<=1;sd+=2){var i=sd<0?0:1;
+    var a=(sd*sw+air*0.4)*(1-fl)+fl*(-0.10-0.18*fs+sd*0.05*Math.sin(now*1.7)),
+      knee=-(Math.max(0,Math.sin(Q.ph+sd*1.3+(sd<0?Math.PI:0)))*0.9*mv+air)*(1-fl)-fl*(0.32+0.25*fs+(sd>0?0.12:0))-0.75*lt,
+      hipF=rot(fin,PV.hip,0,a),kneeF=rot(hipF,PV.knee,0,knee);
+    var arm=(-sd*sw*0.8)*(1-fl)+fl*(-0.22*fs+0.12),elb=(0.35+0.3*mv)*(1-fl)+fl*(0.5-0.2*fs);
+    if(sd>0&&sa>0.01){var aim=Math.max(0.6,Math.min(2.3,1.55+cam.pitch*0.9-pit));arm=arm*(1-sa)+aim*sa;elb=elb*(1-sa)+0.06*sa;}
+    var shF=rot(fin,PV.sh,0,arm),elF=rot(shF,PV.el,0,elb);if(sd>0){elR=elF;kR=kneeF;}
+    AF[1+i]=affOf(hipF);AF[3+i]=affOf(kneeF);AF[5+i]=affOf(shF);AF[7+i]=affOf(elF);}
+  var a2=B.arr,GV=M.GV;
+  for(var g=0;g<9;g++){var q=M.G[g],T=AF[g];for(var v=q.v0,e=q.v0+q.n;v<e;v++){var s9=v*9,o=v*10,x=GV[s9],y=GV[s9+1],z=GV[s9+2],nx=GV[s9+3],ny=GV[s9+4],nz=GV[s9+5];
+    a2[o]=T[0]*x+T[3]*y+T[6]*z+T[9];a2[o+1]=T[1]*x+T[4]*y+T[7]*z+T[10];a2[o+2]=T[2]*x+T[5]*y+T[8]*z+T[11];
+    var mx=T[0]*nx+T[3]*ny+T[6]*nz,my=T[1]*nx+T[4]*ny+T[7]*nz,mz=T[2]*nx+T[5]*ny+T[8]*nz,l=Math.hypot(mx,my,mz)||1;
+    a2[o+3]=mx/l;a2[o+4]=my/l;a2[o+5]=mz/l;a2[o+6]=GV[s9+6];a2[o+7]=GV[s9+7];a2[o+8]=GV[s9+8];a2[o+9]=sh;}}
+  B.n=M.NV;var D=[0.16,0.17,0.19],gl2=0.6+1.4*sa*(0.75+0.25*Math.sin(now*14));
+  if(M.r30){if(sa>0.3)emitEll(B,0.33*R30.S,0.93*R30.S,-0.16*R30.S,0.018,0.03,0.018,elR,0.4*gl2,1.6*gl2,1.4*gl2,1,6,4);}   // the scanner's own screen glows; a beam light while scanning
+  else{emitBox(B,0.485,1.075,-0.196,0.062,0.042,0.004,elR,0.25*gl2,0.85*gl2,0.78*gl2,1);if(sa>0.3)emitEll(B,0.49,0.86,-0.03,0.018,0.03,0.018,elR,0.4*gl2,1.6*gl2,1.4*gl2,1,6,4);}
+  if(jet.on){var thr=fl*(0.35+0.4*fs+0.6*Math.max(0,fv))+(jet.up?0.5:0),nz2=M.noz||{y:1.17,z:0.43},ny0=nz2.y;
+    for(var kk=-1;kk<=1;kk+=2){var nx2=kk*0.14;emitEll(B,nx2,ny0,nz2.z,0.045,0.04,0.045,fin,D[0],D[1],D[2],sh,8,4);
+      if(thr>0.05){var Lf=(0.18+0.55*thr)*(0.85+0.15*Math.sin(now*37+kk)),f2=1.0+0.6*Math.sin(now*23+kk*2);
+        emitEll(B,nx2,ny0-0.03-Lf*0.5,nz2.z,0.04,Lf*0.5,0.04,fin,3.2*f2,1.7*f2,0.55*f2,1,8,4);
+        emitEll(B,nx2,ny0-0.03-Lf*0.22,nz2.z,0.022,Lf*0.22,0.022,fin,4,3.6,2.6,1,6,3);}}}
+  rcVent(B,kR,elR,now,sh);R19.suitDust(B);B.ni=M.NI+(B.n-M.NV);B.upload();};
+// a purchase, a trade-in or a new save can change what the suit looks like
+(function(){var b0=stBuy;stBuy=function(){var r=b0.apply(this,arguments);R30.refresh();return r;};
+  var t0=stTrade;stTrade=function(){var r=t0.apply(this,arguments);R30.refresh();return r;};})();
+
+/* ---- the survey capsule, version 3: legs that fold, a hatch that swings out, three descent engines, a whip antenna ---- */
+R30.ENG=[[-0.732,0.27,-0.422],[0,0.27,0.845],[0.732,0.27,-0.423]];
+R19.loadCap=function(){m19Load('r30/capsule_v3').then(function(M){R19.capM=M;R19.capIB=null;
+  var B={arr:new Float32Array(M.nv*10),n:0},F=m19Frame([0,0,0],[1,0,0],[0,1,0],[0,0,1]),T=M.groups.map(function(g){return m19Aff(F,g,0);});m19Write(M,B,T,1);
+  var V=new Float32Array(M.nv*10);for(var i=0;i<M.nv*10;i++)V[i]=B.arr[i];for(i=0;i<M.nv;i++)V[i*10+9]=M.V[i*10+9]>0.5?1:-1;
+  MOD.cap={V:V,I:M.I,NV:M.nv,NI:M.ni};if(typeof SV!=='undefined')SV.cap=null;R30.whip=null;
+  if(ready){if(WD.sb&&SB.ready)sbBuildCapsule();else buildCapsule();}}).catch(function(e){console.warn('capsule v3',e);});};
+// group transform from a full rotation matrix (row-major), for the antenna chain
+R30.affR=function(F,q,R){var o=[],k;for(k=0;k<3;k++)o.push(F.o[k]+F.x[k]*q[0]+F.y[k]*q[1]+F.z[k]*q[2]);
+  var out=[];for(var c=0;c<3;c++){var e=[R[c],R[3+c],R[6+c]];for(k=0;k<3;k++)out.push(F.x[k]*e[0]+F.y[k]*e[1]+F.z[k]*e[2]);}return out.concat(o);};
+R30.mm3=function(A,B){var o=[];for(var r=0;r<3;r++)for(var c=0;c<3;c++)o.push(A[r*3]*B[c]+A[r*3+1]*B[3+c]+A[r*3+2]*B[6+c]);return o;};
+R30.mv3=function(A,v){return [A[0]*v[0]+A[1]*v[1]+A[2]*v[2],A[3]*v[0]+A[4]*v[1]+A[5]*v[2],A[6]*v[0]+A[7]*v[1]+A[8]*v[2]];};
+capBuild=function(B,sh,y0){var M=R19.capM;if(!M)return;var X,Y,Z,cs=R19.cs;
+  if(WD.sb){X=[1,0,0];Y=[0,1,0];Z=[0,0,1];}
+  else{var dx=player.x-capsule.x,dz=player.z-capsule.z,dl=Math.hypot(dx,dz);if(R19.capDir&&(R19.land||R19.lift))dl=0;if(dl<0.5){var hd=R19.capDir||[-Math.sin(cam.yaw),Math.cos(cam.yaw)];dx=hd[0];dz=hd[1];dl=1;}dx/=dl;dz/=dl;R19.capDir=[dx,dz];
+    if(R30.capDirLock&&!R19.land&&!R19.lift){dx=R30.capDirLock[0];dz=R30.capDirLock[1];}else R30.capDirLock=[dx,dz];
+    var e=1.6,hx=(sample(capsule.x+e,capsule.z)-sample(capsule.x-e,capsule.z))/(2*e),hz=(sample(capsule.x,capsule.z+e)-sample(capsule.x,capsule.z-e))/(2*e),tl=Math.hypot(hx,hz),mx=Math.tan(0.14);
+    if(tl>mx){hx*=mx/tl;hz*=mx/tl;}Y=norm([-hx,1,-hz]);var z0=[dx,0,dz],dp=dot3(z0,Y);Z=norm([z0[0]-Y[0]*dp,z0[1]-Y[1]*dp,z0[2]-Y[2]*dp]);X=cross(Y,Z);}
+  if(B.cap<M.nv+CAPX||!R19.capIB){B.arr=new Float32Array((M.nv+CAPX)*10);B.cap=M.nv+CAPX;}
+  if(!R19.capIB){R19.capIB=gl.createBuffer();var I=new Uint16Array(M.ni+CAPX);I.set(M.I);for(var j=0;j<CAPX;j++)I[M.ni+j]=M.nv+j;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,R19.capIB);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);}
+  B.ib=R19.capIB;var yb=y0-0.03+cs.alt,F=m19Frame([0,yb,0],X,Y,Z),G=M.groups,T=[],W=R30.ant.rots(),Rc=[1,0,0,0,1,0,0,0,1],Pc=null,wi=0;
+  for(var g=0;g<G.length;g++){var n=G[g].n,A;
+    if(n==='hatch')A=m19Aff(F,G[g],cs.hatch*1.6);
+    else if(/^strut/.test(n))A=m19Aff(F,G[g],(1-cs.legs)*1.25);
+    else if(/^whip/.test(n)){var p=G[g].p;if(!Pc)Pc=p.slice();else{var d=R30.mv3(Rc,[p[0]-G[g-1].p[0],p[1]-G[g-1].p[1],p[2]-G[g-1].p[2]]);Pc=[Pc[0]+d[0],Pc[1]+d[1],Pc[2]+d[2]];}
+      Rc=R30.mm3(Rc,W[wi++]||[1,0,0,0,1,0,0,0,1]);A=R30.affR(F,Pc,Rc);}
+    else A=m19Aff(F,G[g],0);
+    T.push(A);}
+  m19Write(M,B,T,sh);
+  if(cs.thr>0.02){var xf=function(x,y,z){return [X[0]*x+Y[0]*y+Z[0]*z,yb+X[1]*x+Y[1]*y+Z[1]*z,X[2]*x+Y[2]*y+Z[2]*z];};
+    R30.ENG.forEach(function(q,k){var f=cs.thr*(0.85+0.15*Math.sin(time*41+k*2.1)),Lf=0.5+2.2*f;
+      emitEll(B,q[0],q[1]-Lf*0.5,q[2],0.13+0.06*f,Lf*0.5,0.13+0.06*f,xf,3.2*f+0.4,1.7*f+0.2,0.6*f+0.1,1,10,5);
+      emitEll(B,q[0],q[1]-Lf*0.22,q[2],0.07,Lf*0.22,0.07,xf,4,3.6,2.6,1,8,4);});}
+  B.ni=M.ni+(B.n-M.nv);B.upload();R30.ant.built=time;};
+
+/* ---- the antenna: a damped spring. Touchdown and lift-off jolt it; it rings longest in vacuum and settles fast in
+   thick air. Wind leans it by dynamic pressure, with a small visible minimum so any real breeze shows ---- */
+R30.AIR={mars:[0.020,6],titan:[5.3,0.7],venus:[65,0.8],earth:[1.2,5]};     // surface density kg/m³, typical wind m/s
+R30.ant={x:0,z:0,vx:0,vz:0,t:0,wd:Math.random()*6.28,built:-1,
+  kick:function(s){var a=Math.random()*6.2832;this.vx+=Math.cos(a)*s;this.vz+=Math.sin(a)*s;},
+  air:function(){var a=R30.AIR[WD&&WD.key];return a&&!WD.sb?a:null;},
+  step:function(dt){var a=this.air(),rho=a?a[0]:0,w=a?a[1]:0,h,left=Math.min(dt,0.1);this.t+=dt;
+    // the wind veers slowly and gusts
+    this.wd+=dt*0.05*Math.sin(this.t*0.07);var gust=1+0.30*Math.sin(this.t*0.9)+0.12*Math.sin(this.t*2.3+1)+0.06*Math.sin(this.t*5.1),sp=w*gust;
+    var q=0.5*rho*sp*sp,lean=rho>0?Math.max(0.035*(0.55+0.45*gust),0.41*Math.tanh(q/115)):0,   // radians at the tip
+      tx=Math.cos(this.wd)*lean,tz=Math.sin(this.wd)*lean,om=2*Math.PI*1.3,ze=0.025+Math.min(0.45,0.06*Math.sqrt(rho));
+    if(R19.cs.thr>0.2&&Math.random()<dt*8)this.kick(0.08*R19.cs.thr);          // engine shake
+    for(;left>0;left-=1/120){h=Math.min(left,1/120);
+      this.vx+=(-om*om*(this.x-tx)-2*ze*om*this.vx)*h;this.vz+=(-om*om*(this.z-tz)-2*ze*om*this.vz)*h;this.x+=this.vx*h;this.z+=this.vz*h;}
+    var m=Math.hypot(this.x,this.z);if(m>0.9){this.x*=0.9/m;this.z*=0.9/m;}},
+  moving:function(){return Math.abs(this.vx)+Math.abs(this.vz)>0.002||!!this.air();},
+  // the tip angle spread down the ten joints, most of the bend near the base
+  rots:function(){var out=[],b=Math.hypot(this.x,this.z);for(var j=0;j<10;j++){var w=(10-j)/55,ang=b*w;
+    if(b<1e-6){out.push([1,0,0,0,1,0,0,0,1]);continue;}out.push(m19Rot([this.z/b,0,-this.x/b],ang));}return out;}};
+(function(){var u0=update;update=function(dt){u0(dt);try{var A=R30.ant;A.step(dt);
+    if(R19.capM&&!R19.land&&!R19.lift&&!STS.open&&!LD.on&&A.moving()){var d=Math.hypot(player.x-capsule.x,player.z-capsule.z);
+      if(d<140&&time-A.built>1/30)capRebuild();}
+    R30.tick&&R30.tick(dt);}catch(e){if(!R30.err){R30.err=1;console.warn('r30 tick',e);}}};})();
+(function(){var lt=R19.landTick;R19.landTick=function(dt){var L=R19.land,before=L&&L.t;lt(dt);
+    if(L&&before<7&&L.t>=7)R30.ant.kick(1.25);};                      // touchdown
+  var ft=R19.liftTick;R19.liftTick=function(dt){var L=R19.lift,before=L&&L.t;if(L&&before<1.4&&before+dt>=1.4)R30.ant.kick(0.75);ft(dt);};   // the capsule leaves the ground
+  var ls=R19.landStart;R19.landStart=function(){R30.capDirLock=null;R30.ant.x=R30.ant.z=R30.ant.vx=R30.ant.vz=0;return ls.apply(this,arguments);};})();
+// a new save or a different slot can change the look; check once a second. A new landing site frees the capsule's facing.
+R30.tick=function(dt){R30.tt=(R30.tt||0)+dt;if(R30.tt>1){R30.tt=0;R30.refresh();}var sg=WD.key+':'+(cur&&cur.key);if(sg!==R30.site){R30.site=sg;R30.capDirLock=null;}};
+

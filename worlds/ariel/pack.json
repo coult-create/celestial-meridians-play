@@ -1,0 +1,64 @@
+{
+ "grids": {
+  "arielG": {
+   "w": 1440,
+   "h": 720,
+   "file": "arielG.i16.json",
+   "t": "i16"
+  },
+  "arielM": {
+   "w": 1440,
+   "h": 720,
+   "file": "arielM.u8.json",
+   "t": "u8"
+  },
+  "arielW": [
+   {
+    "lat0": -18,
+    "lat1": -50,
+    "lon0": 222,
+    "lon1": 268,
+    "w": 466,
+    "h": 325,
+    "file": "arielW0.i16.json",
+    "t": "i16"
+   },
+   {
+    "lat0": -4,
+    "lat1": -42,
+    "lon0": 315,
+    "lon1": 350,
+    "w": 354,
+    "h": 385,
+    "file": "arielW1.i16.json",
+    "t": "i16"
+   },
+   {
+    "lat0": -58,
+    "lat1": -80,
+    "lon0": 250,
+    "lon1": 310,
+    "w": 608,
+    "h": 223,
+    "file": "arielW2.i16.json",
+    "t": "i16"
+   }
+  ],
+  "arielI": {
+   "w": 1440,
+   "h": 720,
+   "file": "arielI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "arielT": "arielT.jpg"
+ },
+ "vals": {
+  "ax": [
+   581100,
+   577900,
+   577700
+  ]
+ }
+}

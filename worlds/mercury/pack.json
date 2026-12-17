@@ -1,0 +1,37 @@
+{
+ "grids": {
+  "mercuryG": {
+   "w": 1440,
+   "h": 720,
+   "file": "mercuryG.i16.json",
+   "t": "i16"
+  },
+  "mercuryM": {
+   "w": 1440,
+   "h": 720,
+   "file": "mercuryM.u8.json",
+   "t": "u8"
+  },
+  "mercuryW": [],
+  "mercuryI": {
+   "w": 1440,
+   "h": 720,
+   "file": "mercuryI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "mercuryT": "mercuryT.jpg"
+ },
+ "vals": {
+  "ax": [
+   2439400.0,
+   2439400.0,
+   2439400.0
+  ],
+  "srcG": "MESSENGER laser altimetry and stereo, global elevation model 665 m (USGS Astrogeology, Becker et al. 2016)",
+  "realG": 1,
+  "realT": 1,
+  "srcT": "MESSENGER MDIS global basemap, enhanced colour toned down to natural (USGS Astrogeology, Denevi et al. 2016)"
+ }
+}

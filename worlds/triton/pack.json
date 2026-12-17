@@ -1,0 +1,39 @@
+{
+ "grids": {
+  "tritonG": {
+   "w": 1440,
+   "h": 720,
+   "file": "tritonG.i16.json",
+   "t": "i16"
+  },
+  "tritonM": {
+   "w": 1440,
+   "h": 720,
+   "file": "tritonM.u8.json",
+   "t": "u8"
+  },
+  "tritonW": [],
+  "tritonI": {
+   "w": 1440,
+   "h": 720,
+   "file": "tritonI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "tritonF": "tritonF.jpg",
+  "tritonT": "tritonT.jpg"
+ },
+ "vals": {
+  "ax": [
+   1353400,
+   1353400,
+   1353400
+  ],
+  "domain": [
+   56.15123979670415,
+   -90
+  ],
+  "mPerDN": 6.0
+ }
+}

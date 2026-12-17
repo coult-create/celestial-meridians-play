@@ -1,0 +1,36 @@
+{
+ "grids": {
+  "venusG": {
+   "w": 1440,
+   "h": 720,
+   "file": "venusG.i16.json",
+   "t": "i16"
+  },
+  "venusM": {
+   "w": 1440,
+   "h": 720,
+   "file": "venusM.u8.json",
+   "t": "u8"
+  },
+  "venusW": [],
+  "venusI": {
+   "w": 1440,
+   "h": 720,
+   "file": "venusI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "venusT": "venusT.jpg",
+  "venusF": "venusF.jpg"
+ },
+ "vals": {
+  "ax": [
+   6051000.0,
+   6051000.0,
+   6051000.0
+  ],
+  "srcG": "Magellan radar altimetry, global topography 4641 m (USGS Astrogeology, Ford and Pettengill 1992)",
+  "realG": 1
+ }
+}

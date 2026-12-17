@@ -1,0 +1,33 @@
+{
+ "grids": {
+  "titaniaG": {
+   "w": 1440,
+   "h": 720,
+   "file": "titaniaG.i16.json",
+   "t": "i16"
+  },
+  "titaniaM": {
+   "w": 1440,
+   "h": 720,
+   "file": "titaniaM.u8.json",
+   "t": "u8"
+  },
+  "titaniaW": [],
+  "titaniaI": {
+   "w": 1440,
+   "h": 720,
+   "file": "titaniaI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "titaniaT": "titaniaT.jpg"
+ },
+ "vals": {
+  "ax": [
+   788900,
+   788900,
+   788900
+  ]
+ }
+}

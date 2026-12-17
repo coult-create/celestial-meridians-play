@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "proteusR": {
+   "w": 720,
+   "h": 360,
+   "file": "proteusR.u16.json",
+   "t": "u16",
+   "rmin": 159585.3,
+   "rmax": 232383.71499999997
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Stooke 2002 shape model (Voyager/Galileo)"
+ }
+}

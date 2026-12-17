@@ -1,0 +1,54 @@
+Music edit (ffmpeg), from assets/montage/choir.mp3 (The Choir of the Void, 3:44.86, 78.3 bpm, bars 3.04 s):
+  bars 2:05.34-3:15.31 with a 1.2 s fade-in, then a 0.24 s crossfade back to bar 3:02.92 and on to the end.
+  The 3:03-3:15 quiet bars play twice so the post-death half has room. Result 1:51.67.
+  ffmpeg -i choir.mp3 -filter_complex "[0:a]atrim=125.34:195.31,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=1.2[a];[0:a]atrim=182.92:224.862,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=0.24:c1=tri:c2=tri" -ar 44100 -b:a 160k choir_opening.mp3
+player.js change: a caption lookup before the first line no longer throws.
+
+===== FILE: game/op6/launcher.js =====
+(function(){
+/* Opening v6 (Dec 15): the ChatGPT opening kit, scored to The Choir of the Void and cut on its bars.
+   It runs in its own frame from opening/index.html; #mt wraps it so the music system and a new career wait for it. */
+var KEY='cmOpeningV6';
+function seen(){try{return localStorage.getItem(KEY)==='1';}catch(e){return false;}}
+function markSeen(){try{localStorage.setItem(KEY,'1');localStorage.setItem('cmOpeningSeen','1');}catch(e){}}
+var wrap=null,frame=null,pending=null;
+function close(){if(!wrap)return;markSeen();var w=wrap;wrap=null;frame=null;w.style.opacity='0';setTimeout(function(){w.remove();},700);
+  var b=document.getElementById('spOpen');if(b)try{b.focus({preventScroll:true});}catch(e){}}
+function play(seek){
+  if(wrap)return;
+  // first run: carry the game's music volume into the opening's own mixer
+  try{if(!localStorage.getItem('cmMix')){var v=parseFloat(localStorage.getItem('cmVolM'));if(!isNaN(v))localStorage.setItem('cmMix',JSON.stringify([String(Math.round(v*100)),'95',true]));}}catch(e){}
+  wrap=document.createElement('div');wrap.id='mt';
+  wrap.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#060606;opacity:1;transition:opacity .7s ease';
+  frame=document.createElement('iframe');frame.title='Celestial Meridians opening';frame.allow='autoplay; fullscreen';
+  frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#060606';
+  pending=typeof seek==='number'?seek:null;
+  frame.onload=function(){try{frame.contentWindow.focus();}catch(e){}if(pending!=null){try{frame.contentWindow.postMessage({seek:pending},'*');}catch(e){}pending=null;}};
+  frame.src='opening/index.html';
+  wrap.appendChild(frame);document.body.appendChild(wrap);
+}
+addEventListener('message',function(e){if(frame&&e.source===frame.contentWindow&&e.data==='cmOpeningDone')close();});
+addEventListener('keydown',function(e){if(wrap&&e.key==='Escape'){e.stopImmediatePropagation();try{frame.contentWindow.postMessage('skip','*');}catch(err){}close();}},true);
+window.cmOpening=function(){play();};
+window.cmOpeningSeek=function(t){if(frame){try{frame.contentWindow.postMessage({seek:t},'*');}catch(e){}}else play(t);};
+window.cmOpeningClose=close;
+/* the title menu: Watch the opening */
+(function(){var how=document.getElementById('spHow');if(!how)return;var b=document.createElement('button');b.className='mi';b.id='spOpen';b.type='button';b.textContent='Watch the opening';
+  how.parentNode.insertBefore(b,how);b.addEventListener('click',function(){play();});})();
+/* first launch plays it; ?intro or #opening forces it */
+var force=/[?&]intro\b/.test(location.search)||location.hash==='#opening';
+if(force||!seen())play();
+})();
+
+===== FILE: game/op6/install_op6.py =====
+"""Swap the old in-game montage for Opening v6. Usage: python3 install_op6.py in.html out.html launcher.js"""
+import sys
+src,dst,lj=sys.argv[1:4]
+s=open(src).read()
+a=s.find("<script>\n(function(){\nvar A=function(p){var M=window.__ASSETS;")
+e=s.find("if(force||!seen())play();\n})();\n</script>",a)
+assert a>0 and e>a,'old montage block not found'
+e+=len("if(force||!seen())play();\n})();\n</script>")
+s=s[:a]+'<script>\n'+open(lj).read()+'</script>'+s[e:]
+s=s.replace('Round 30.1</title>','Round 30.2</title>')
+open(dst,'w').write(s);print('ok',len(s))

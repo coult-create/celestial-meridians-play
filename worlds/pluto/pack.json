@@ -1,0 +1,37 @@
+{
+ "grids": {
+  "plutoG": {
+   "w": 1440,
+   "h": 720,
+   "file": "plutoG.i16.json",
+   "t": "i16"
+  },
+  "plutoM": {
+   "w": 1440,
+   "h": 720,
+   "file": "plutoM.u8.json",
+   "t": "u8"
+  },
+  "plutoW": [],
+  "plutoI": {
+   "w": 1440,
+   "h": 720,
+   "file": "plutoI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "plutoT": "plutoT.jpg"
+ },
+ "vals": {
+  "ax": [
+   1188300.0,
+   1188300.0,
+   1188300.0
+  ],
+  "srcG": "New Horizons stereo elevation, encounter hemisphere, 300 m (Schenk et al. 2018, USGS Astrogeology)",
+  "realT": 1,
+  "srcT": "New Horizons LORRI/MVIC mosaics, NASA/JHUAPL/SwRI",
+  "realG": 0.5
+ }
+}

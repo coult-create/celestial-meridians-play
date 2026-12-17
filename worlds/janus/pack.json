@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "janusR": {
+   "w": 720,
+   "h": 360,
+   "file": "janusR.u16.json",
+   "t": "u16",
+   "rmin": 66423.12756817539,
+   "rmax": 106794.52101431116
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

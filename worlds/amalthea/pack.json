@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "amaltheaR": {
+   "w": 720,
+   "h": 360,
+   "file": "amaltheaR.u16.json",
+   "t": "u16",
+   "rmin": 51874.658500000005,
+   "rmax": 147914.86500000002
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Stooke 2002 shape model (Voyager/Galileo)"
+ }
+}

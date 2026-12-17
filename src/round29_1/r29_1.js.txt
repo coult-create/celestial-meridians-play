@@ -1,0 +1,41 @@
+/* ---------- round 29.1: realistic planet maps for the sky and the station windows ---------- */
+(function(){
+  var MAP={jupiter:'planets/jupiter_2k.jpg',saturn:'planets/saturn_2k.jpg',uranus:'planets/uranus_2k.jpg',neptune:'planets/neptune_2k.jpg',mars:'planets/mars_2k.jpg'};   // Earth joins when the Blue Marble map is in
+  var ROT={jupiter:0.41354,saturn:0.44401,uranus:-0.71833,neptune:0.67125};          // sidereal days; Uranus spins backwards
+  Object.keys(ROT).forEach(function(k){if(PLANETS[k]){PLANETS[k].tex=MAP[k];PLANETS[k].rotD=ROT[k];}});
+  var OBL={jupiter:0.935,saturn:0.902,uranus:0.977,neptune:0.983,mars:0.994,earth:0.997};
+  var LON0={jupiter:120,neptune:118,saturn:20,uranus:0,mars:255,earth:20};            // centre longitudes: the Great Red Spot, the Great Dark Spot, Tharsis
+  var PIX={},RING=null,SPR={},G=new Float32Array(256),GI=new Uint8Array(4097),i;
+  for(i=0;i<256;i++)G[i]=Math.pow(i/255,2.2);for(i=0;i<=4096;i++)GI[i]=Math.round(255*Math.pow(i/4096,1/2.2));
+  function px(src,cb){var s=AU(src);
+    (/^data:/.test(s)?Promise.resolve(s):fetch(s).then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(b){return URL.createObjectURL(b);}))
+    .then(loadImg).then(function(im){if(!im)return;var c=document.createElement('canvas');c.width=Math.min(1024,im.naturalWidth);c.height=Math.max(1,Math.round(c.width*im.naturalHeight/im.naturalWidth));
+      var g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);cb({w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data});},function(){});}
+  function get(sys){if(PIX[sys]!==undefined)return PIX[sys];PIX[sys]=null;if(MAP[sys])px(MAP[sys],function(o){PIX[sys]=o;SPR={};});return null;}
+  px('planets/saturn_rings.png',function(o){RING=o;SPR={};});
+  function sprite(sys,R){var M=PIX[sys],ring=sys==='saturn';if(!M||(ring&&!RING))return null;
+    var ext=ring?2.4:1.04,N=Math.max(8,Math.round(2*R*ext)),key=sys+N;if(SPR[key])return SPR[key];
+    var c=document.createElement('canvas');c.width=c.height=N;var g=c.getContext('2d'),im=g.createImageData(N,N),o=im.data;
+    var ob=OBL[sys]||1,e=(ring?13.9:10)*Math.PI/180,ce=Math.cos(e),se=Math.sin(e),rr=ring?0.38:0.12,cr=Math.cos(rr),sr=Math.sin(rr);
+    var L=[-0.55,0.45,0.70],ll=Math.hypot(L[0],L[1],L[2]);L=[L[0]/ll,L[1]/ll,L[2]/ll];var l0=((LON0[sys]||0)-180)*Math.PI/180;
+    var lit2=Math.abs(L[1]*ce+L[2]*se),r0=66900/60268,r1=140400/60268,W=M.w,H=M.h,d=M.d,gas=sys!=='mars'&&sys!=='earth';
+    for(var j=0;j<N;j++)for(var q=0;q<N;q++){var X=((q+0.5)/N*2-1)*ext,Y=-((j+0.5)/N*2-1)*ext,u=X*cr+Y*sr,v=-X*sr+Y*cr;
+      var R2=0,G2=0,B2=0,A=0,vv=v/ob,r2=u*u+vv*vv,nz=0,k=(j*N+q)*4;
+      if(r2<1.02){nz=Math.sqrt(Math.max(0,1-r2));var bx=u,by=vv*ce+nz*se,bz=-vv*se+nz*ce;
+        var lat=Math.asin(Math.max(-1,Math.min(1,by))),lon=Math.atan2(bx,bz)+l0,tx=((lon/6.28318+0.5)%1+1)%1,ty=0.5-lat/3.14159;
+        var p=(Math.min(H-1,Math.floor(ty*H))*W+Math.min(W-1,Math.floor(tx*W)))*4;
+        var mu0=u*L[0]+vv*L[1]+nz*L[2],mu=Math.max(nz,0.05),kk=gas?0.85:0.7;
+        var lt=Math.min(1.2,Math.pow(Math.max(mu0,0),kk)*Math.pow(mu,kk-1));lt*=Math.max(0,Math.min(1,(mu0+0.06)/0.22));
+        R2=G[d[p]]*lt*1.15;G2=G[d[p+1]]*lt*1.15;B2=G[d[p+2]]*lt*1.15;A=Math.max(0,Math.min(1,(1-Math.sqrt(r2))*R*1.2+0.5));}
+      if(ring){var z=-v*ce/se,rad=Math.sqrt(u*u+v*v+z*z);
+        if(rad>r0&&rad<r1&&!(A>0.5&&z<nz)){var rp=Math.floor((rad-r0)/(r1-r0)*(RING.w-1))*4,ra=RING.d[rp+3]/255;
+          var sh=1;var sd=-(u*L[0]+v*L[1]+z*L[2]);var px2=u+L[0]*sd,py2=v+L[1]*sd,pz2=z+L[2]*sd;if(sd<0&&px2*px2+py2*py2/(ob*ob)+pz2*pz2<1)sh=0.04;   // Saturn's shadow on the rings
+          var rb=(0.45+0.55*Math.sqrt(lit2))*1.3*sh;
+          R2=R2*(1-ra)+G[RING.d[rp]]*rb*ra;G2=G2*(1-ra)+G[RING.d[rp+1]]*rb*ra;B2=B2*(1-ra)+G[RING.d[rp+2]]*rb*ra;A=A+(1-A)*ra;}}
+      if(A>0){o[k]=GI[Math.min(4096,Math.round(R2/Math.max(A,1e-3)*4096))];o[k+1]=GI[Math.min(4096,Math.round(G2/Math.max(A,1e-3)*4096))];o[k+2]=GI[Math.min(4096,Math.round(B2/Math.max(A,1e-3)*4096))];o[k+3]=Math.round(A*255);}}
+    g.putImageData(im,0,0);SPR[key]=c;return c;}
+  var spB=stPlanet;
+  stPlanet=function(x,sys,cx,cy,R,dpr){if(!MAP[sys])return spB.apply(null,arguments);get(sys);var s=sprite(sys,Math.round(R));
+    if(!s)return spB.apply(null,arguments);var ext=sys==='saturn'?2.4:1.04;x.drawImage(s,cx-R*ext,cy-R*ext,2*R*ext,2*R*ext);};
+  Object.keys(MAP).forEach(get);
+})();

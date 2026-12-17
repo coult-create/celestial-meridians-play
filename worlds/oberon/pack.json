@@ -1,0 +1,33 @@
+{
+ "grids": {
+  "oberonG": {
+   "w": 1440,
+   "h": 720,
+   "file": "oberonG.i16.json",
+   "t": "i16"
+  },
+  "oberonM": {
+   "w": 1440,
+   "h": 720,
+   "file": "oberonM.u8.json",
+   "t": "u8"
+  },
+  "oberonW": [],
+  "oberonI": {
+   "w": 1440,
+   "h": 720,
+   "file": "oberonI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "oberonT": "oberonT.jpg"
+ },
+ "vals": {
+  "ax": [
+   761400,
+   761400,
+   761400
+  ]
+ }
+}

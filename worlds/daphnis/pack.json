@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "daphnisR": {
+   "w": 720,
+   "h": 360,
+   "file": "daphnisR.u16.json",
+   "t": "u16",
+   "rmin": 2373.516091020003,
+   "rmax": 5606.277236536536
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Thomas et al. 2018 Cassini shape model"
+ }
+}

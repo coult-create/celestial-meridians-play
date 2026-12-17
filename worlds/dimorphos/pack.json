@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "dimorphosR": {
+   "w": 360,
+   "h": 180,
+   "file": "dimorphosR.u16.json",
+   "t": "u16",
+   "rmin": 56.06585967208547,
+   "rmax": 92.46711506812994
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "DART SPC global shape model dimorphos_g_1940mm v004 (Daly et al. 2023, NASA PDS)"
+ }
+}

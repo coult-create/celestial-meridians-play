@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Celestial Meridians · Opening</title>
+<style>
+@font-face{font-family:CM;src:url(CormorantGaramond_400Regular.ttf)}@font-face{font-family:CM;font-weight:700;src:url(CormorantGaramond_700Bold.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#060606;color:#C9A45C;font-family:CM,serif;overflow:hidden}
+body,main,#start,#end{position:absolute;inset:0;display:grid;place-items:center}
+[hidden]{display:none!important}#stage{position:relative;overflow:hidden;width:min(100vw,177.778vh);aspect-ratio:16/9;container-type:inline-size}
+.layer,.layer>*,#shade,#grain{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#shade{background:linear-gradient(#05050670,transparent 26%,transparent 56%,#040404d9 93%),radial-gradient(ellipse,#21180400 36%,#05040469)}
+#grain{mix-blend-mode:overlay;opacity:.09}
+#year{position:absolute;top:5%;left:5%;font:bold 2.45cqw CM;letter-spacing:.1em;color:#e3be74;text-shadow:0 1px 5px #000}
+#year:after{content:"";display:block;width:1.7em;height:1px;background:#c9a45c;margin-top:.4em}
+#caption{position:absolute;bottom:0;height:28%;width:85%;left:7.5%;display:grid;place-items:center;text-align:center;text-wrap:balance;color:#dbb971;font:bold 3.23cqw/1.12 CM;text-shadow:0 2px 5px #000,0 0 10px #000}
+#caption.location{text-transform:uppercase;letter-spacing:.3em}
+#title{position:absolute;inset:0;display:grid;place-items:center}
+.mark{text-transform:uppercase;text-align:center;font-size:min(1.6vw,2.85vh);letter-spacing:.23em;color:#d7be8c;font-weight:bold}
+.mark strong,.mark span{display:block;font-weight:400;color:#e2c285}
+.mark span{font-size:2em;letter-spacing:.5em;padding-left:.5em;margin-top:1.25em}
+.mark strong{font-size:4.8em;letter-spacing:.145em;padding-left:.145em;line-height:1.1}
+.mark div{display:flex;align-items:center;justify-content:center;gap:1em;margin:1.4em auto;color:#c9a45c}
+.mark div:before,.mark div:after{content:"";height:1px;width:10em;background:currentColor}
+button{font:700 15px CM;cursor:pointer;letter-spacing:.13em;text-transform:uppercase;background:none;color:#efd196;border:0;padding:14px;text-shadow:0 1px 4px #000;touch-action:manipulation}
+#start,#end{background:linear-gradient(#030405b0,#04040633 40%,#030405ec),url(posters/moon.jpg) 50% center/cover}
+#start button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4em;font-size:clamp(16px,2vw,29px);letter-spacing:.23em}
+#start small{font:700 16px CM;letter-spacing:.24em;border-top:1px solid #c9a45c88;padding-top:1.35em}
+nav{position:absolute;right:3%;top:max(3%,env(safe-area-inset-top));display:flex;gap:.35em}
+aside{position:absolute;right:4%;top:max(12%,70px);background:#090909ed;padding:20px;border:1px solid #c9a45c66;color:#eed5a3;font-size:20px}label{display:flex;gap:12px;justify-content:space-between;margin:10px 0}input{accent-color:#c9a45c}#end button{margin-top:32px}#end{text-align:center}
+@media(max-aspect-ratio:1/1){#stage{aspect-ratio:1/1.08;width:min(100vw,91vh)}#caption{font-size:5.1cqw;height:35%;width:94%;left:3%}#year{font-size:5cqw}#shade{background:linear-gradient(#0009,transparent 28%,transparent 49%,#030303e8 88%)}.mark{font-size:2.8vw}}
+#grain{z-index:24}#shade{z-index:25}#caption,#year,#title{z-index:26}main{isolation:isolate}#start,#end,nav,aside{z-index:22}
+#caption.miners{height:19%}@media(max-aspect-ratio:1/1){#caption.miners{height:25%;font-size:4.9cqw}}
+</style>
+<main><div id="stage">
+<div class="layer"><img alt=""><video playsinline muted preload="auto"></video></div>
+<div class="layer"><img alt=""><video playsinline muted preload="auto"></video></div>
+<canvas id="grain" width="640" height="360"></canvas><div id="shade"></div><div id="year"></div><div id="caption"></div>
+<div id="title"><section class="mark">Tom Coulter presents<span>Celestial</span><strong>Meridians</strong><div><svg width="1.15em" height="1.55em" viewBox="0 0 22 30" aria-hidden="true"><path fill="currentColor" d="M11 0L14 12L22 15L14 18L11 30L8 18L0 15L8 12Z"/></svg></div>Explore. Understand. Endure.</section></div></div></main>
+<div id="end" hidden><section><button id="replay">Watch the opening</button></section></div>
+<div id="start"><button id="begin">Tom Coulter presents<small>Tap to begin</small></button></div>
+<nav><button id="sound">Sound</button><button id="skip">Skip</button></nav>
+<aside hidden><label>Music<input id="music" type="range" value="70"></label><label>Voices<input id="voices" type="range" value="95"></label><label>Voices on<input id="enabled" type="checkbox" checked></label><small id="status"></small></aside>
+<script src="cues.js"></script><script src="player.js"></script></html>

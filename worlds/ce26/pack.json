@@ -1,0 +1,16 @@
+{
+ "grids": {
+  "ce26R": {
+   "w": 360,
+   "h": 180,
+   "file": "ce26R.u16.json",
+   "t": "u16",
+   "rmin": 1559.2362161491217,
+   "rmax": 1955.1661677520883
+  }
+ },
+ "img": {},
+ "vals": {
+  "src": "Generated shape (game invention), sized to the radar diameter of 3.5 km (Shepard et al. 2006)"
+ }
+}

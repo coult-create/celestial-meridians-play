@@ -1,0 +1,35 @@
+{
+ "grids": {
+  "ceresG": {
+   "w": 1440,
+   "h": 720,
+   "file": "ceresG.i16.json",
+   "t": "i16"
+  },
+  "ceresM": {
+   "w": 1440,
+   "h": 720,
+   "file": "ceresM.u8.json",
+   "t": "u8"
+  },
+  "ceresW": [],
+  "ceresI": {
+   "w": 1440,
+   "h": 720,
+   "file": "ceresI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "ceresT": "ceresT.jpg"
+ },
+ "vals": {
+  "ax": [
+   482000.0,
+   482000.0,
+   446000.0
+  ],
+  "srcG": "Dawn framing-camera stereo elevation, HAMO 60 pixels per degree (DLR, Preusker et al. 2016)",
+  "realG": 1
+ }
+}

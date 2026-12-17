@@ -1,0 +1,37 @@
+{
+ "grids": {
+  "vestaG": {
+   "w": 1440,
+   "h": 720,
+   "file": "vestaG.i16.json",
+   "t": "i16"
+  },
+  "vestaM": {
+   "w": 1440,
+   "h": 720,
+   "file": "vestaM.u8.json",
+   "t": "u8"
+  },
+  "vestaW": [],
+  "vestaI": {
+   "w": 1440,
+   "h": 720,
+   "file": "vestaI.u8.json",
+   "t": "u8"
+  }
+ },
+ "img": {
+  "vestaT": "vestaT.jpg"
+ },
+ "vals": {
+  "ax": [
+   285000.0,
+   285000.0,
+   229000.0
+  ],
+  "srcG": "Dawn framing-camera stereo elevation, HAMO 48 pixels per degree (DLR, Preusker et al. 2014)",
+  "realG": 1,
+  "realT": 1,
+  "srcT": "Dawn framing-camera HAMO mosaic (USGS Astrogeology / DLR, Roatsch et al. 2012); colour from Dawn true-colour views"
+ }
+}
