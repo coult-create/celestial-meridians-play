@@ -31,3 +31,4 @@ Round 30.3 (Dec 16): the opening only starts a new career; moon landings frame t
 Round 30.4 (Dec 16): Opening v7 (Tom's kit and his two-minute edit of The Choir of the Void) replaces v6. It still plays only at a new career.
 Round 30.5 (Dec 16): Tranquility Base built from LROC and the ALSJ photogrammetric map; nothing generated within 1 km of Eagle. Sources: src/round30_5.txt.
 Round 30.6 (Dec 16): models for every suit upgrade; Tranquility Base blends into the normal terrain; scanned markers shrink to dots; no pay for NASA-labelled features. Sources: src/round30_6.txt.
+Round 30.7 (Dec 19): the corner map gains contour lines, a hatch where elevation is generated, steep-ground marks and a view cone (from the approved C02 navigation prototype). Sources: src/round30_7.txt in the GitHub repo (the artifact is at its 512-file limit).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<title>Celestial Meridians — Round 30.6</title>
+<title>Celestial Meridians — Round 30.7</title>
 <meta name="claude:search" content="A browser prototype of an exploration game set on real moons and planets of the solar system. Walk the surface in a spacesuit, scan rocks, visit orbital stations and watch Jupiter, Saturn and other worlds hang in the sky, and fit and repaint suit upgrades in an outfitter's fitting bay. A space survival and exploration game, like a walking simulator with real NASA terrain.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -3402,9 +3402,71 @@ $('cLog').addEventListener('click',function(){
 $('logClose').addEventListener('click',function(){$('log').hidden=true;});
 $('logClear').addEventListener('click',function(){save={names:{},marks:{},samples:{},paid:{},unsent:[],bank:0,ups:{},ms:{},brand:{},paidUp:{},rescues:0,cal:73.4,ct:[],ctDone:{}};coEns();stkEns();coSync();walkM=0;persist();irOn=false;refreshLight();syncUi();$('log').hidden=true;toast('Progress cleared');});
 
+/* ============ Round 30.7: corner map from the C02 navigation prototype (Tom approved Dec 19) ============
+   Adds to the existing minimap, without changing where it sits or how it is tapped:
+   - contour lines, interval picked from the local relief (bold every fifth line)
+   - a hatch where the elevation under the map is generated, not measured (worlds with a measured-weight grid)
+   - steep ground (35° or more at map scale) as amber triangles, nearest first; the corner shows at most four
+   - a soft cone for what the camera sees, beside the existing heading arrow
+   The relief, contours and hatch are drawn once into one image when the map's centre moves (as before);
+   markers and the cone are drawn every frame. Heading-up / north-up stays the drawer's "Minimap" toggle. */
+var R307=(function(){
+  var MC=224,comp=document.createElement('canvas'),cx=comp.getContext('2d'),hz=[],ci=0,genAny=false,pat=null,built=false;
+  comp.width=comp.height=MC;
+  function hatch(){if(pat)return pat;var p=document.createElement('canvas');p.width=p.height=8;var q=p.getContext('2d');
+    q.strokeStyle='rgba(240,103,166,.85)';q.lineWidth=1.2;q.beginPath();q.moveTo(-1,9);q.lineTo(9,-1);q.stroke();pat=cx.createPattern(p,'repeat');return pat;}
+  function nice(v){var c=[1,2,5,10,20,25,50,100,200,250,500,1000,2000];for(var i=0;i<c.length;i++)if(c[i]>=v)return c[i];return 5000;}
+  // relief image + hatch + contours, once per map rebuild. mh: heights, mw: measured weight (1 where unknown), n: grid size
+  function build(mimg,mh,mw,n,cell){
+    var k=MC/n,i,j,hmn=1e9,hmx=-1e9;for(i=0;i<n*n;i++){if(mh[i]<hmn)hmn=mh[i];if(mh[i]>hmx)hmx=mh[i];}
+    cx.imageSmoothingEnabled=true;cx.clearRect(0,0,MC,MC);cx.drawImage(mimg,0,0,MC,MC);
+    genAny=false;cx.fillStyle=hatch();
+    for(j=0;j<n;j++)for(i=0;i<n;i++)if(mw[j*n+i]<0.5){genAny=true;cx.fillRect(i*k,j*k,k+0.5,k+0.5);}
+    // contours: marching squares on the cell centres
+    var rng=hmx-hmn;ci=nice(rng/7);
+    if(rng>=ci){var l0=Math.ceil(hmn/ci)*ci;
+      for(var lv=l0;lv<=hmx;lv+=ci){var major=Math.round(lv/ci)%5===0;cx.strokeStyle=major?'rgba(6,18,26,.75)':'rgba(6,18,26,.42)';cx.lineWidth=major?1.4:0.8;cx.beginPath();
+        for(j=0;j<n-1;j++)for(i=0;i<n-1;i++){var a=mh[j*n+i],b=mh[j*n+i+1],d=mh[(j+1)*n+i],e=mh[(j+1)*n+i+1],P=[];
+          if((a>lv)!==(b>lv))P.push(i+(lv-a)/(b-a),j);if((b>lv)!==(e>lv))P.push(i+1,j+(lv-b)/(e-b));
+          if((d>lv)!==(e>lv))P.push(i+(lv-d)/(e-d),j+1);if((a>lv)!==(d>lv))P.push(i,j+(lv-a)/(d-a));
+          for(var q=0;q+3<P.length;q+=4){cx.moveTo((P[q]+0.5)*k,(P[q+1]+0.5)*k);cx.lineTo((P[q+2]+0.5)*k,(P[q+3]+0.5)*k);}}
+        cx.stroke();}}
+    // steep ground at map scale: the steepest cell of each 4x4 block, if 35° or more
+    hz=[];var t35=Math.tan(35*D2R);
+    for(j=1;j<n-1;j+=4)for(i=1;i<n-1;i+=4){var best=0,bi=0,bj=0;
+      for(var jj=j;jj<Math.min(n-1,j+4);jj++)for(var ii=i;ii<Math.min(n-1,i+4);ii++){
+        var gx=(mh[jj*n+ii+1]-mh[jj*n+ii-1])/(2*cell),gz=(mh[(jj+1)*n+ii]-mh[(jj-1)*n+ii])/(2*cell),g=gx*gx+gz*gz;if(g>best){best=g;bi=ii;bj=jj;}}
+      if(Math.sqrt(best)>=t35)hz.push({i:bi,j:bj,deg:Math.atan(Math.sqrt(best))/D2R});}
+    built=true;return comp;}
+  function tri(c,x,y,r,d,up){c.save();c.translate(x,y);if(up)c.rotate(cam.yaw);   // stays upright when the map turns with you
+    c.fillStyle='#FFB000';c.strokeStyle='#06121a';c.lineWidth=1.5*d;c.beginPath();c.moveTo(0,-r);c.lineTo(r,r*0.8);c.lineTo(-r,r*0.8);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#06121a';c.fillRect(-0.6*d,-r*0.35,1.2*d,r*0.6);c.restore();}
+  // hazards in map pixels; cx0/cz0 = world position of the grid's centre, n, cell; nearest first, spaced apart
+  function drawHaz(c,mx,mz,cx0,cz0,n,cell,S,d,big){if(!hz.length)return;var px=player.x,pz=player.z;
+    var L=hz.map(function(h){var x=cx0+(h.i+0.5-n/2)*cell,z=cz0+(h.j+0.5-n/2)*cell;return [x,z,(x-px)*(x-px)+(z-pz)*(z-pz)];}).sort(function(a,b){return a[2]-b[2];});
+    var max=big?12:3,gap=(big?46:20)*d,PX=mx(px),PZ=mz(pz),done=[[PX,PZ]],r=(big?6:4.5)*d;   // never on top of the explorer's arrow
+    for(var q=0;q<L.length&&done.length<=max;q++){var X=mx(L[q][0]),Z=mz(L[q][1]);if(X<0||Z<0||X>S||Z>S)continue;
+      var ok=true;for(var w=0;w<done.length;w++)if(Math.abs(done[w][0]-X)<gap&&Math.abs(done[w][1]-Z)<gap){ok=false;break;}
+      if(!ok)continue;done.push([X,Z]);tri(c,X,Z,r,d,MAPROT);}}
+  // what the camera sees: a soft wedge along the view direction, as wide as the horizontal field of view
+  function cone(c,X,Z,d,big){var h=Math.atan(tanX||1),len=(big?70:44)*d;c.save();c.translate(X,Z);c.rotate(MAPROT?0:cam.yaw);
+    var g=c.createLinearGradient(0,0,0,-len);g.addColorStop(0,'rgba(234,242,246,.62)');g.addColorStop(1,'rgba(234,242,246,0)');c.fillStyle=g;
+    c.beginPath();c.moveTo(0,0);c.lineTo(-Math.tan(h)*len,-len);c.lineTo(Math.tan(h)*len,-len);c.closePath();c.fill();
+    c.strokeStyle='rgba(6,18,26,.55)';c.lineWidth=d;c.beginPath();c.moveTo(-Math.tan(h)*len*0.8,-len*0.8);c.lineTo(0,0);c.lineTo(Math.tan(h)*len*0.8,-len*0.8);c.stroke();c.restore();}
+  // key for the enlarged map: only for marks that are on it
+  function key(c,S,d){var rows=[];if(hz.length)rows.push(['tri','Steep ground, 35° or more at map scale']);if(genAny)rows.push(['hatch','Elevation generated here, not measured']);
+    c.save();c.font=(11*d)+'px "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif';c.textAlign='left';
+    rows.forEach(function(r,i){var y=18*d+i*16*d,x=26*d,w=c.measureText(r[1]).width;c.fillStyle='rgba(6,18,26,.72)';c.fillRect(6*d,y-11*d,w+26*d,15*d);
+      c.fillStyle='rgba(234,242,246,.92)';c.fillText(r[1],x,y);var kx=15*d,ky=y-4*d;
+      if(r[0]==='tri')tri(c,kx,ky,4.5*d,d,false);else{c.fillStyle=hatch();c.fillRect(kx-5*d,ky-5*d,10*d,10*d);c.strokeStyle='rgba(240,103,166,.9)';c.lineWidth=d;c.strokeRect(kx-5*d,ky-5*d,10*d,10*d);}});
+    c.restore();}
+  function img(m){return built?comp:m;}
+  return {build:build,drawHaz:drawHaz,cone:cone,key:key,img:img,ci:function(){return ci;},gen:function(){return genAny;},nHaz:function(){return hz.length;}};
+})();
+
 /* local map */
 var mapC=$('map'),mctx=mapC.getContext('2d'),mapBig=false,MG=56,mimg=document.createElement('canvas');mimg.width=mimg.height=MG;
-var mictx=mimg.getContext('2d'),mdata=mictx.createImageData(MG,MG),mh=new Float32Array(MG*MG),mapCx=1e12,mapCz=1e12,mapRange=0;
+var mictx=mimg.getContext('2d'),mdata=mictx.createImageData(MG,MG),mh=new Float32Array(MG*MG),mgw=new Float32Array(MG*MG),mapCx=1e12,mapCz=1e12,mapRange=0;
 function toggleMap(){mapBig=!mapBig;mapC.classList.toggle('big',mapBig);mapCx=1e12;}
 mapC.addEventListener('click',function(e){
   if(!mapBig){toggleMap();return;}
@@ -3418,7 +3480,7 @@ function drawMap(){
   if(Math.abs(player.x-mapCx)>range/14||Math.abs(player.z-mapCz)>range/14||range!==mapRange){
     mapCx=player.x;mapCz=player.z;mapRange=range;
     var cell=2*range/MG,i,j,k;
-    for(j=0;j<MG;j++)for(i=0;i<MG;i++)mh[j*MG+i]=macro(mapCx+(i+0.5-MG/2)*cell,mapCz+(j+0.5-MG/2)*cell);
+    for(j=0;j<MG;j++)for(i=0;i<MG;i++){mh[j*MG+i]=macro(mapCx+(i+0.5-MG/2)*cell,mapCz+(j+0.5-MG/2)*cell);mgw[j*MG+i]=(WD.dem&&WD.gen)?gMW:1;}
     var hmx=-1e9,hmn=1e9;for(k=0;k<MG*MG;k++){if(mh[k]>hmx)hmx=mh[k];if(mh[k]<hmn)hmn=mh[k];}var GN=WD.gen,hsp=Math.max(520,hmx-hmn);
     for(j=0;j<MG;j++)for(i=0;i<MG;i++){
       k=j*MG+i;
@@ -3427,12 +3489,12 @@ function drawMap(){
       if(T){if(PA.sea!==null&&mh[k]<PA.sea){mdata.data[k*4]=34;mdata.data[k*4+1]=26;mdata.data[k*4+2]=18;}else{mdata.data[k*4]=lit*178;mdata.data[k*4+1]=lit*136;mdata.data[k*4+2]=lit*88;}}
       else{mdata.data[k*4]=lit*(214-96*dp);mdata.data[k*4+1]=lit*(226-70*dp);mdata.data[k*4+2]=lit*(236-34*dp);}mdata.data[k*4+3]=255;
     }
-    mictx.putImageData(mdata,0,0);
+    mictx.putImageData(mdata,0,0);R307.build(mimg,mh,mgw,MG,cell);
   }
   var S=mapC.width,sc=S/(2*range);
   function mx(x){return (x-mapCx)*sc+S/2;} function mz(z){return (z-mapCz)*sc+S/2;}
   mctx.fillStyle='#0a141c';mctx.fillRect(0,0,S,S);if(MAPROT){mctx.save();mctx.translate(mx(player.x),mz(player.z));mctx.rotate(-cam.yaw);mctx.translate(-mx(player.x),-mz(player.z));}
-  mctx.imageSmoothingEnabled=true;mctx.drawImage(mimg,0,0,S,S);
+  mctx.imageSmoothingEnabled=true;mctx.drawImage(R307.img(mimg),0,0,S,S);R307.drawHaz(mctx,mx,mz,mapCx,mapCz,MG,2*mapRange/MG,S,d,mapBig);
   if(FR.hu>0){
     mctx.strokeStyle='#5FD4C4';mctx.lineWidth=1.5*d;mctx.setLineDash([5*d,4*d]);mctx.beginPath();
     for(var q=0;q<4;q++){var su=(q===0||q===3)?-1:1,sv=q<2?-1:1,fx=FR.cx+su*FR.hu*FR.c-sv*FR.hv*FR.s,fz=FR.cz+su*FR.hu*FR.s+sv*FR.hv*FR.c;if(q)mctx.lineTo(mx(fx),mz(fz));else mctx.moveTo(mx(fx),mz(fz));}
@@ -3452,11 +3514,12 @@ function drawMap(){
     if(mapBig){mctx.fillStyle='#EAF2F6';mctx.fillText(save.names[id].n,X+5*d,Z+4*d);}
   });
   svyOnMap(mctx,mx,mz,S,d);capOnMap(mctx,mx(capsule.x),mz(capsule.z),mx(player.x),mz(player.z),S,d);ctOnMap(mctx,mx,mz,S,d);
+  R307.cone(mctx,mx(player.x),mz(player.z),d,mapBig);
   mctx.save();mctx.translate(mx(player.x),mz(player.z));mctx.rotate(MAPROT?0:cam.yaw);mctx.fillStyle='#F2611A';mctx.strokeStyle='#06121a';mctx.lineWidth=d;
   mctx.beginPath();mctx.moveTo(0,-8*d);mctx.lineTo(5.5*d,6*d);mctx.lineTo(0,3*d);mctx.lineTo(-5.5*d,6*d);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
   if(MAPROT)mctx.restore();
   mctx.fillStyle='rgba(234,242,246,.9)';if(MAPROT){var nxp=S/2+Math.sin(-cam.yaw)*(S/2-10*d),nyp=S/2-Math.cos(-cam.yaw)*(S/2-10*d);mctx.fillText('N',nxp-3.5*d,nyp+4*d);}else mctx.fillText('N',S/2-3.5*d,12*d);
-  var bar=mapBig?2000:500;mctx.fillRect(6*d,S-8*d,bar*sc,1.5*d);mctx.fillText(mapBig?'2 km':'500 m',6*d,S-12*d);
+  var bar=mapBig?2000:500;mctx.fillRect(6*d,S-8*d,bar*sc,1.5*d);mctx.fillText(mapBig?'2 km'+(R307.ci()?' · contours every '+R307.ci()+' m':''):'500 m',6*d,S-12*d);if(mapBig)R307.key(mctx,S,d);
 }
 
 /* world map */
