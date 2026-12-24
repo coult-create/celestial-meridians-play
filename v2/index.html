@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Celestial Meridians V2</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#05070b;color:#e8e4d8;font:16px/1.5 system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;outline:none;display:block}
+#wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#05070b}
+h1{font:500 26px/1.2 Georgia,serif;margin:0}p{margin:0;max-width:34ch}
+#bar{width:220px;height:6px;border-radius:3px;background:#1e2632;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#c9a45c}
+</style></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="wait"><h1>Celestial Meridians V2</h1><p id="msg">Loading</p><div id="bar"><i id="fill"></i></div></div>
+<script>{
+const SIZES = {"index.pck": 7293804, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 20344}, PACKED = {"index.pck": 7261414, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 8710}, LIBS = ["mimas.wasm"], BUILD = "65658f2f";
+const $ = id => document.getElementById(id), real = window.fetch.bind(window), began = performance.now();
+const total = Object.values(PACKED).reduce((a, b) => a + b, 0); let got = 0;
+const fail = e => { $('wait').style.display = 'grid'; $('msg').textContent = 'It could not start: ' + (e && e.message || e); };
+$('msg').textContent = 'Loading, about ' + Math.round(total / 1e6) + ' MB';
+async function unpack(name) {
+  const r = await real(name + '.gz?' + BUILD); if (!r.ok) throw new Error(name + ' did not load (' + r.status + ')');
+  const count = new TransformStream({transform(c, out) { got += c.length; $('fill').style.width = Math.min(97, got / total * 97) + '%'; out.enqueue(c); }});
+  const raw = await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return new Response(raw, {status: 200, headers: {'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
+}
+// Godot asks for its files by their plain names. Hand it the unpacked copies instead.
+window.fetch = (u, o) => { const n = String(u && u.url || u).split('?')[0].split('/').pop(); return n in PACKED ? unpack(n) : real(u, o); };
+const js = document.createElement('script'); js.src = 'index.js?' + BUILD; js.onerror = () => fail('index.js did not load');
+js.onload = () => {
+  const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, fileSizes: SIZES, focusCanvas: true, gdextensionLibs: LIBS, ensureCrossOriginIsolationHeaders: false});
+  engine.startGame({onProgress() {}}).then(() => { $('wait').style.display = 'none'; console.log('LOADED ' + Math.round(performance.now() - began) + ' ms'); }, fail);
+};
+document.body.append(js);
+addEventListener('unhandledrejection', e => fail(e.reason));
+}</script></body></html>
