@@ -13,7 +13,7 @@ h1{font:500 26px/1.2 Georgia,serif;margin:0}p{margin:0;max-width:34ch}
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="wait"><h1>Celestial Meridians V2</h1><p id="msg">Loading</p><div id="bar"><i id="fill"></i></div></div>
 <script>{
-const SIZES = {"index.pck": 7293804, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 20344}, PACKED = {"index.pck": 7261414, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 8710}, LIBS = ["mimas.wasm"], BUILD = "65658f2f";
+const SIZES = {"index.pck": 7294892, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 20344}, PACKED = {"index.pck": 7262496, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 8710}, LIBS = ["mimas.wasm"], BUILD = "1d821cfc";
 const $ = id => document.getElementById(id), real = window.fetch.bind(window), began = performance.now();
 const total = Object.values(PACKED).reduce((a, b) => a + b, 0); let got = 0;
 const fail = e => { $('wait').style.display = 'grid'; $('msg').textContent = 'It could not start: ' + (e && e.message || e); };
