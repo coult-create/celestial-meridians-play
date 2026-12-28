@@ -13,7 +13,7 @@ h1{font:500 26px/1.2 Georgia,serif;margin:0}p{margin:0;max-width:34ch}
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="wait"><h1>Celestial Meridians V2</h1><p id="msg">Loading</p><div id="bar"><i id="fill"></i></div></div>
 <script>{
-const SIZES = {"enceladus.wasm": 28692, "index.pck": 12773896, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 22323}, PACKED = {"enceladus.wasm": 11605, "index.pck": 12610493, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 9520}, LIBS = ["enceladus.wasm", "mimas.wasm"], BUILD = "834b6eab";
+const SIZES = {"enceladus.wasm": 28692, "index.pck": 12864136, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 22323}, PACKED = {"enceladus.wasm": 11605, "index.pck": 12637781, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 9520}, LIBS = ["enceladus.wasm", "mimas.wasm"], BUILD = "4ef97479";
 const $ = id => document.getElementById(id), real = window.fetch.bind(window), began = performance.now();
 const total = Object.values(PACKED).reduce((a, b) => a + b, 0); let got = 0;
 const fail = e => { $('wait').style.display = 'grid'; $('msg').textContent = 'It could not start: ' + (e && e.message || e); };
