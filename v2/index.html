@@ -13,7 +13,7 @@ h1{font:500 26px/1.2 Georgia,serif;margin:0}p{margin:0;max-width:34ch}
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="wait"><h1>Celestial Meridians V2</h1><p id="msg">Loading</p><div id="bar"><i id="fill"></i></div></div>
 <script>{
-const SIZES = {"enceladus.wasm": 28692, "index.pck": 32945652, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 22323, "recipe.wasm": 59519}, PACKED = {"enceladus.wasm": 11605, "index.pck": 32425386, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 9520, "recipe.wasm": 22496}, LIBS = ["enceladus.wasm", "mimas.wasm", "recipe.wasm"], BUILD = "df96aaa9";
+const SIZES = {"enceladus.wasm": 28692, "index.pck": 34639972, "index.side.wasm": 36021148, "index.wasm": 1350802, "mimas.wasm": 22323, "recipe.wasm": 59519}, PACKED = {"enceladus.wasm": 11605, "index.pck": 33894800, "index.side.wasm": 9874606, "index.wasm": 560309, "mimas.wasm": 9520, "recipe.wasm": 22496}, LIBS = ["enceladus.wasm", "mimas.wasm", "recipe.wasm"], BUILD = "aeeed608";
 const $ = id => document.getElementById(id), real = window.fetch.bind(window), began = performance.now();
 const total = Object.values(PACKED).reduce((a, b) => a + b, 0); let got = 0;
 const fail = e => { $('wait').style.display = 'grid'; $('msg').textContent = 'It could not start: ' + (e && e.message || e); };
@@ -26,6 +26,26 @@ async function unpack(name) {
 }
 // Godot asks for its files by their plain names. Hand it the unpacked copies instead.
 window.fetch = (u, o) => { const n = String(u && u.url || u).split('?')[0].split('/').pop(); return n in PACKED ? unpack(n) : real(u, o); };
+// Music. Two of the page's own players, so songs stream and never stutter when the game does. An iPhone plays sound only
+// after a tap, and mutes it with the ring switch unless the page asks for the "playback" kind of sound.
+{
+  let ctx, bus, want = 0.3, cur = 0; const D = [0, 1].map(() => ({el: new Audio(), g: null, on: false, open: false}));
+  const HUSH = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+  const make = () => { if (ctx) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); bus = ctx.createGain(); bus.gain.value = want; bus.connect(ctx.destination);
+    for (const d of D) { d.el.preload = 'none'; d.el.setAttribute('playsinline', ''); d.g = ctx.createGain(); d.g.gain.value = 0; ctx.createMediaElementSource(d.el).connect(d.g); d.g.connect(bus); } };
+  const tap = () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} make(); if (!ctx) return; if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    for (const d of D) { if (d.want) { const w = d.want; d.want = null; start(d, ...w); } else if (!d.open && !d.on) { d.el.src = HUSH; d.el.play().then(() => { d.open = true; if (!d.on) d.el.pause(); }, () => {}); } } };
+  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, tap, true);
+  const fade = (d, to, s) => { const t = ctx.currentTime, g = d.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + Math.max(.05, s)); };
+  const start = (d, url, gain, s, loop, at) => { d.on = true; d.el.src = url; d.el.loop = loop; d.g.gain.value = 0; if (at) d.el.addEventListener('loadedmetadata', () => { d.el.currentTime = at; }, {once: true});
+    d.el.play().then(() => { d.open = true; }, e => { if (e.name === 'NotAllowedError') d.want = [url, gain, s, loop, at]; else if (e.name !== 'AbortError') d.on = false; }); fade(d, gain, s); };
+  window.CMMusic = {
+    play(url, gain, s, loop, at) { cur = 1 - cur; const d = D[cur]; if (!ctx) { d.on = true; d.want = [url, gain, s, loop, at]; return; } start(d, url, gain, s, loop, at); },
+    stop(s) { const d = D[cur], t = d.el.currentTime || 0; d.want = null; d.on = false; if (ctx) { fade(d, 0, s); setTimeout(() => { if (!d.on) d.el.pause(); }, s * 1000 + 100); } return t; },
+    ended() { const d = D[cur]; return !d.want && (!d.on || d.el.ended); }, level(v) { want = v; if (ctx) bus.gain.setTargetAtTime(v, ctx.currentTime, .05); },
+    state() { return JSON.stringify({ctx: ctx ? ctx.state : 'none', src: D[cur].el.src, t: D[cur].el.currentTime, paused: D[cur].el.paused}); } };
+  let slept = false; document.addEventListener('visibilitychange', () => { if (!ctx) return; const d = D[cur]; if (document.hidden) { slept = d.on && !d.el.paused; d.el.pause(); } else { ctx.resume().catch(() => {}); if (slept) d.el.play().catch(() => {}); } });
+}
 const js = document.createElement('script'); js.src = 'index.js?' + BUILD; js.onerror = () => fail('index.js did not load');
 js.onload = () => {
   const engine = new Engine({args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: false, fileSizes: SIZES, focusCanvas: true, gdextensionLibs: LIBS, ensureCrossOriginIsolationHeaders: false});
